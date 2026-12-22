@@ -1,6 +1,15 @@
 /* All access to Firebase goes through window.STORE. The page itself knows nothing about Firebase. */
 import { firebaseConfig } from './config.js';
 
+/* an invitation link ends with #i=<code>. The part after # is never sent to a server; it is kept only until it is used */
+let inv = null;
+try {
+  const m = /^#i=([A-Za-z0-9]{20,40})$/.exec(location.hash);
+  if (m) { sessionStorage.setItem('inv', m[1]); history.replaceState(null, '', location.pathname); }
+  inv = sessionStorage.getItem('inv');
+} catch {}
+const spent = () => { inv = null; try { sessionStorage.removeItem('inv'); } catch {} };
+
 const listeners = new Set();
 let current = { state: 'loading' };
 const emit = s => { current = s; listeners.forEach(f => f(s)); };
@@ -51,24 +60,40 @@ async function boot() {
     if (!s.exists()) throw new Error('missing');
     return s.data().d;
   };
+  STORE.audio = async id => { const s = await F.getDoc(ref('audio/' + id)); if (!s.exists()) throw new Error('missing'); return s.data().d; };
+  /* join with an invitation: the member record, the use record and the counter go together, and the rules check all three */
+  const redeem = async t => {
+    const s = await F.getDoc(ref('invites/' + t));
+    if (!s.exists()) throw new Error('used');
+    const i = s.data(), b = F.writeBatch(fs);
+    b.set(ref('members/' + me.email), clean({ role: i.role, name: me.name.slice(0, 79), at: Date.now(), inv: t, pid: i.pid, easy: i.easy }));
+    b.set(ref('invites/' + t + '/uses/' + me.email), { at: Date.now() });
+    b.update(ref('invites/' + t), { n: i.n + 1 });
+    await b.commit();
+  };
   STORE.putPhoto = async (d, id = STORE.newId()) => { await F.setDoc(ref('photos/' + id), { by: me.email, at: Date.now(), d }); return id; };
 
   A.onAuthStateChanged(auth, async u => {
     stop?.(); stop = null;
-    if (!u) { me = null; return emit({ state: 'out' }); }
+    if (!u) { me = null; return emit({ state: 'out', inv: !!inv }); }
     me = { email: u.email.toLowerCase(), name: u.displayName || u.email };
     const mine = 'members/' + me.email;
     try {
       let s = await F.getDoc(ref(mine));
+      let bad = false;
+      if (!s.exists() && inv) {
+        try { await redeem(inv); s = await F.getDoc(ref(mine)); } catch (e) { if (e?.code === 'unavailable') throw e; bad = true; }
+      }
+      if (s.exists() || bad) spent();
       if (!s.exists()) {
         /* only the owner named in firestore.rules can pass this write */
         try { await F.setDoc(ref(mine), { role: 'admin', name: me.name, at: Date.now() }); s = await F.getDoc(ref(mine)); } catch {}
       }
       let asked = false;
       if (!s.exists()) asked = (await F.getDoc(ref('joins/' + me.email))).exists();
-      if (s.exists()) emit({ state: 'in', me, role: s.data().role }); else emit({ state: asked ? 'waiting' : 'join', me });
+      if (s.exists()) emit({ state: 'in', me, role: s.data().role, m: s.data() }); else emit({ state: asked ? 'waiting' : 'join', me, bad });
       let role = s.exists() ? s.data().role : null;
-      stop = F.onSnapshot(ref(mine), d => { const r = d.exists() ? d.data().role : null; if (d.metadata.fromCache || r === role) return; if (role) return location.reload(); role = r; emit({ state: 'in', me, role: r }); }, () => {});
+      stop = F.onSnapshot(ref(mine), d => { const r = d.exists() ? d.data().role : null; if (d.metadata.fromCache || r === role) return; if (role) return location.reload(); role = r; emit({ state: 'in', me, role: r, m: d.data() }); }, () => {});
     } catch (e) { console.error(e); emit({ state: 'error', me }); }
   });
 }

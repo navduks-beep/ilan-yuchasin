@@ -22,23 +22,73 @@ service cloud.firestore {
     match /photos/{id} {
       allow get: if full() || (member() && exists(/databases/$(db)/documents/openph/$(id)));
       allow list, update, delete: if admin();
-      allow create: if editor() && request.resource.data.keys().hasOnly(['by', 'at', 'd'])
+      allow create: if full() && request.resource.data.keys().hasOnly(['by', 'at', 'd'])
         && request.resource.data.by == me() && request.resource.data.d is string && request.resource.data.d.size() < 1000000;
     }
 
-    // בקשות לשינוי: העורך יוצר ורואה את שלו, רק מנהל מאשר או דוחה
+    // סיפורים והקלטות: כל בן משפחה שולח, המנהל מאשר, ומי שיש לו צפייה מלאה רואה
+    match /stories/{id} {
+      allow read: if admin() || (member() && resource.data.by == me()) || (full() && resource.data.status == 'ok');
+      allow create: if member() && request.resource.data.keys().hasOnly(['pid', 'by', 'byName', 'at', 'text', 'status', 'a', 'dur'])
+        && request.resource.data.by == me() && (request.resource.data.status == 'pending' || admin())
+        && request.resource.data.text is string && request.resource.data.text.size() <= 3000;
+      allow update: if admin();
+      allow delete: if admin() || (member() && resource.data.by == me());
+    }
+    match /audio/{id} {
+      allow get: if admin() || (member() && resource.data.by == me())
+        || (full() && get(/databases/$(db)/documents/stories/$(id)).data.status == 'ok');
+      allow create: if member() && request.resource.data.keys().hasOnly(['by', 'at', 'd'])
+        && request.resource.data.by == me() && request.resource.data.d is string && request.resource.data.d.size() < 1000000;
+      allow delete: if admin() || (member() && resource.data.by == me());
+    }
+    // האלבום המשפחתי: עורך שולח, מנהל מאשר
+    match /gallery/{id} {
+      allow read: if admin() || (editor() && resource.data.by == me()) || (full() && resource.data.status == 'ok');
+      allow create: if admin() || (editor() && request.resource.data.by == me() && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasOnly(['ev', 'd', 't', 'who', 'by', 'byName', 'at', 'status', 'g', 'a', 'th'])
+        && request.resource.data.th is string && request.resource.data.th.size() < 60000);
+      allow update: if admin();
+      allow delete: if admin() || (editor() && resource.data.by == me() && resource.data.status == 'pending');
+    }
+
+    // בקשות לשינוי: בן המשפחה יוצר ורואה את שלו, רק מנהל מאשר או דוחה
     match /requests/{id} {
       allow read: if admin() || (signed() && resource.data.by == me());
-      allow create: if editor() && request.resource.data.by == me() && request.resource.data.status == 'pending'
+      allow create: if member() && request.resource.data.by == me() && request.resource.data.status == 'pending'
         && request.resource.data.keys().hasOnly(['by', 'byName', 'at', 'label', 'note', 'status', 'changes']);
       allow update: if admin();
       allow delete: if admin() || (signed() && resource.data.by == me() && resource.data.status == 'pending');
     }
     match /log/{id} { allow read, create: if admin(); }
 
+    // קישור הזמנה: מי שמחזיק בקוד מצטרף בהרשאה שהמנהל קבע. בלי תפקיד מנהל, בלי שימוש חוזר, ורק עד התאריך והמספר שנקבעו
+    function joins(d) {
+      let inv = /databases/$(db)/documents/invites/$(d.inv);
+      let use = /databases/$(db)/documents/invites/$(d.inv)/uses/$(me());
+      return d.keys().hasOnly(['role', 'name', 'at', 'inv', 'pid', 'easy']) && d.name is string && d.name.size() < 80
+        && d.role in ['viewer', 'full', 'editor'] && get(inv).data.role == d.role
+        && get(inv).data.exp > request.time.toMillis() && get(inv).data.n < get(inv).data.max
+        && getAfter(inv).data.n == get(inv).data.n + 1 && !exists(use) && existsAfter(use);
+    }
+    match /invites/{code} {
+      allow get: if signed();
+      allow list, create, delete: if admin();
+      allow update: if admin() || (signed() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['n'])
+        && request.resource.data.n == resource.data.n + 1 && request.resource.data.n <= resource.data.max
+        && !exists(/databases/$(db)/documents/members/$(me()))
+        && getAfter(/databases/$(db)/documents/members/$(me())).data.inv == code);
+      match /uses/{email} {
+        allow create: if signed() && me() == email && request.resource.data.keys().hasOnly(['at'])
+          && getAfter(/databases/$(db)/documents/members/$(me())).data.inv == code;
+        allow read, delete: if admin();
+      }
+    }
+
     match /members/{email} {
       allow get: if admin() || (signed() && me() == email);
-      allow list, write: if admin();
+      allow create: if admin() || (signed() && me() == email && joins(request.resource.data));
+      allow list, update, delete: if admin();
     }
     match /joins/{email} {
       allow get: if admin() || (signed() && me() == email);
