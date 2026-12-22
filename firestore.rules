@@ -1,0 +1,46 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signed() { return request.auth != null && request.auth.token.email_verified == true; }
+    function me() { return request.auth.token.email.lower(); }
+    // כתובת המנהל הראשי. יש להחליף לפני הפרסום ב-Firebase
+    function owner() { return signed() && me() == 'OWNER_EMAIL_HERE'; }
+    function known() { return signed() && exists(/databases/$(db)/documents/members/$(me())); }
+    function role() { return get(/databases/$(db)/documents/members/$(me())).data.role; }
+    function admin() { return owner() || (known() && role() == 'admin'); }
+    function editor() { return owner() || (known() && role() in ['admin', 'editor']); }
+    function member() { return owner() || (known() && role() in ['admin', 'editor', 'viewer']); }
+
+    // העץ עצמו: כל בן משפחה מאושר רואה, רק מנהל משנה
+    match /people/{id}   { allow read: if member(); allow write: if admin(); }
+    match /settings/{id} { allow read: if member(); allow write: if admin(); }
+
+    match /photos/{id} {
+      allow get: if member();
+      allow list, update, delete: if admin();
+      allow create: if editor() && request.resource.data.keys().hasOnly(['by', 'at', 'd'])
+        && request.resource.data.by == me() && request.resource.data.d is string && request.resource.data.d.size() < 1000000;
+    }
+
+    // בקשות לשינוי: העורך יוצר ורואה את שלו, רק מנהל מאשר או דוחה
+    match /requests/{id} {
+      allow read: if admin() || (signed() && resource.data.by == me());
+      allow create: if editor() && request.resource.data.by == me() && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasOnly(['by', 'byName', 'at', 'label', 'note', 'status', 'changes']);
+      allow update: if admin();
+      allow delete: if admin() || (signed() && resource.data.by == me() && resource.data.status == 'pending');
+    }
+    match /log/{id} { allow read, create: if admin(); }
+
+    match /members/{email} {
+      allow get: if admin() || (signed() && me() == email);
+      allow list, write: if admin();
+    }
+    match /joins/{email} {
+      allow get: if admin() || (signed() && me() == email);
+      allow list, delete: if admin();
+      allow create, update: if signed() && me() == email && request.resource.data.keys().hasOnly(['name', 'at'])
+        && request.resource.data.name is string && request.resource.data.name.size() < 80;
+    }
+  }
+}
