@@ -10,17 +10,26 @@ service cloud.firestore {
     function admin() { return owner() || (known() && role() == 'admin'); }
     function editor() { return owner() || (known() && role() in ['admin', 'editor']); }
     function full() { return owner() || (known() && role() in ['admin', 'editor', 'full']); }
-    function member() { return owner() || (known() && role() in ['admin', 'editor', 'full', 'viewer']); }
+    function member() { return owner() || (known() && role() in ['admin', 'editor', 'full', 'viewer', 'kin']); }
+    function lim() { return owner() || (known() && role() in ['admin', 'editor', 'full', 'viewer']); }
+    // הרשאה לפי קרבה: האדם קורא רק את התצוגה שהוכנה בשבילו
+    function kin() { return known() && role() == 'kin'; }
+    function myv() { return get(/databases/$(db)/documents/members/$(me())).data.v; }
 
     // העץ עצמו: רק מי שקיבל צפייה מלאה רואה, רק מנהל משנה
     match /people/{id}   { allow read: if full(); allow write: if admin(); }
     // עותק מצומצם לצפייה מוגבלת: בלי שנת לידה, אלבומים ותמונות ילדים
-    match /pub/{id}      { allow read: if member(); allow write: if admin(); }
+    match /pub/{id}      { allow read: if lim(); allow write: if admin(); }
+    match /views/{v} {
+      allow get: if admin() || (kin() && myv() == v);
+      allow list, write: if admin();
+    }
     match /openph/{id}   { allow read, write: if admin(); }
     match /settings/{id} { allow read: if member(); allow write: if admin(); }
 
     match /photos/{id} {
-      allow get: if full() || (member() && exists(/databases/$(db)/documents/openph/$(id)));
+      allow get: if full() || (lim() && exists(/databases/$(db)/documents/openph/$(id)))
+        || (kin() && id in get(/databases/$(db)/documents/views/$(myv())).data.ph);
       allow list, update, delete: if admin();
       allow create: if full() && request.resource.data.keys().hasOnly(['by', 'at', 'd'])
         && request.resource.data.by == me() && request.resource.data.d is string && request.resource.data.d.size() < 1000000;
@@ -66,8 +75,9 @@ service cloud.firestore {
     function joins(d) {
       let inv = /databases/$(db)/documents/invites/$(d.inv);
       let use = /databases/$(db)/documents/invites/$(d.inv)/uses/$(me());
-      return d.keys().hasOnly(['role', 'name', 'at', 'inv', 'pid', 'easy']) && d.name is string && d.name.size() < 80
-        && d.role in ['viewer', 'full', 'editor'] && get(inv).data.role == d.role
+      return d.keys().hasOnly(['role', 'name', 'at', 'inv', 'pid', 'easy', 'v']) && d.name is string && d.name.size() < 80
+        && d.role in ['viewer', 'full', 'editor', 'kin'] && get(inv).data.role == d.role
+        && (d.role != 'kin' || (d.v == get(inv).data.v && d.pid == get(inv).data.pid))
         && get(inv).data.exp > request.time.toMillis() && get(inv).data.n < get(inv).data.max
         && getAfter(inv).data.n == get(inv).data.n + 1 && !exists(use) && existsAfter(use);
     }

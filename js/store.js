@@ -38,8 +38,13 @@ async function boot() {
   STORE.watch = (path, next, fail, q = {}) => {
     /* metadata events tell when cached data was confirmed by the server, even if nothing changed; other metadata events are dropped */
     const M = { includeMetadataChanges: true };
-    let last = null;
-    if (path.split('/').length % 2 === 0) return F.onSnapshot(ref(path), s => next(s.exists() ? s.data() : null, s.metadata.fromCache), fail);
+    let last = null, seen = null;
+    if (path.split('/').length % 2 === 0) return F.onSnapshot(ref(path), M, s => {
+      const d = s.exists() ? s.data() : null, j = JSON.stringify(d);
+      if (last === s.metadata.fromCache && j === seen) return;
+      last = s.metadata.fromCache; seen = j;
+      next(d, last);
+    }, fail);
     const c = [];
     if (q.where) c.push(F.where(...q.where));
     if (q.order) c.push(F.orderBy(q.order, 'desc'));
@@ -73,7 +78,7 @@ async function boot() {
     const s = await F.getDoc(ref('invites/' + t));
     if (!s.exists()) throw new Error('used');
     const i = s.data(), b = F.writeBatch(fs);
-    b.set(ref('members/' + me.email), clean({ role: i.role, name: me.name.slice(0, 79), at: Date.now(), inv: t, pid: i.pid, easy: i.easy }));
+    b.set(ref('members/' + me.email), clean({ role: i.role, name: me.name.slice(0, 79), at: Date.now(), inv: t, pid: i.pid, easy: i.easy, v: i.v }));
     b.set(ref('invites/' + t + '/uses/' + me.email), { at: Date.now() });
     b.update(ref('invites/' + t), { n: i.n + 1 });
     await b.commit();
