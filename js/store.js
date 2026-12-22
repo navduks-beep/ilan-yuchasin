@@ -36,12 +36,19 @@ async function boot() {
   STORE.askJoin = async name => { await F.setDoc(ref('joins/' + me.email), { name, at: Date.now() }); emit({ state: 'waiting', me }); };
 
   STORE.watch = (path, next, fail, q = {}) => {
+    /* metadata events tell when cached data was confirmed by the server, even if nothing changed; other metadata events are dropped */
+    const M = { includeMetadataChanges: true };
+    let last = null;
     if (path.split('/').length % 2 === 0) return F.onSnapshot(ref(path), s => next(s.exists() ? s.data() : null, s.metadata.fromCache), fail);
     const c = [];
     if (q.where) c.push(F.where(...q.where));
     if (q.order) c.push(F.orderBy(q.order, 'desc'));
     if (q.limit) c.push(F.limit(q.limit));
-    return F.onSnapshot(F.query(F.collection(fs, path), ...c), s => next(Object.fromEntries(s.docs.map(d => [d.id, d.data()])), s.metadata.fromCache), fail);
+    return F.onSnapshot(F.query(F.collection(fs, path), ...c), M, s => {
+      if (last === s.metadata.fromCache && !s.docChanges().length) return;
+      last = s.metadata.fromCache;
+      next(Object.fromEntries(s.docs.map(d => [d.id, d.data()])), last);
+    }, fail);
   };
   /* one all-or-nothing write. items: [path, data | null, 'merge'?] */
   STORE.batch = async items => {
