@@ -103,6 +103,8 @@ main{flex:1;position:relative;overflow:hidden}
 <div id="msg" role="status">טוען את העץ…</div>
 </section>
 <style>
+#srt{margin-bottom:12px}#srt button[aria-pressed=true],#nme[aria-pressed=true]{background:var(--navy);color:#fff}.nrw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-bottom:12px}
+#list h3{font-size:21px;color:var(--navy2);margin:22px 0 2px;display:flex;gap:8px;align-items:baseline}#list h3 small{font:400 15px Assistant,Arial,sans-serif;color:var(--soft)}.rt{font-weight:700;color:var(--navy2);text-align:end;max-width:42%}
 #q{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px}
 .chips{margin:10px 0 14px}.chips button[aria-pressed=true]{background:var(--navy);color:#fff}
 .pl{display:flex;gap:12px;align-items:center;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 2px;min-height:64px}
@@ -110,7 +112,7 @@ main{flex:1;position:relative;overflow:hidden}
 .when{font-weight:700;color:var(--navy2);text-align:end}
 .when small{display:block;font-weight:400;color:var(--soft);font-size:14px}
 </style>
-<section class="view" id="v-list" hidden><div class="in"><h2>בני המשפחה</h2><input id="q" type="search" placeholder="חיפוש לפי שם או כינוי" aria-label="חיפוש"><div class="row chips" id="chips"></div><div id="list"></div></div></section>
+<section class="view" id="v-list" hidden><div class="in"><h2>בני המשפחה</h2><div class="row" id="srt" role="group" aria-label="מיון"></div><div id="nrw" class="nrw" hidden><label class="fl">קרובים של<select id="nr"></select></label><button class="btn" id="nme" aria-pressed="false">זה אני</button></div><input id="q" type="search" placeholder="חיפוש לפי שם או כינוי" aria-label="חיפוש"><div class="row chips" id="chips"></div><div id="list"></div></div></section>
 <section class="view" id="v-days" hidden><div class="in"><h2>תאריכים קרובים</h2><p class="soft" id="daynote">לפי הלוח העברי. כל יום מתחיל בערב שלפניו.</p><div id="days"></div></div></section>
 <style>
 .pick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -352,10 +354,37 @@ const V=[['tree','העץ'],['list','משפחה'],['days','תאריכים'],['rel
 const drawNav=()=>document.querySelectorAll('.nv').forEach(n=>{n.innerHTML=V.filter(v=>v[0]!=='req'||canEdit).map(v=>`<button data-v="${v[0]}"${v[0]===view?' aria-current="page"':''}>${v[0]==='req'&&role!=='admin'?'בקשות':v[1]}${v[0]==='req'&&rqN?`<span class="bd">${rqN}</span>`:''}</button>`).join('');n.onclick=e=>{const v=e.target.closest('button')?.dataset.v;if(v)setView(v)}});
 function setView(v){view=v;V.forEach(([k])=>$('#v-'+k).hidden=k!==v);document.querySelectorAll('.nv button').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));if(v!=='tree')render()}
 const FL=[['','כולם'],['date','בלי תאריך לידה'],['pic','בלי תמונה']];
-$('#chips').onclick=e=>{const b=e.target.closest('button');if(b){filter=b.dataset.k;list()}};
+$('#chips').onclick=e=>{const b=e.target.closest('button');if(b){if(near)nf=b.dataset.k;else filter=b.dataset.k;list()}};
+/* sorting by closeness to one person */
+let near=false,nid='',nf='';
+const NG=[['sp','בן או בת זוג'],['pa','הורים'],['si','אחים ואחיות'],['ki','ילדים'],['gr','נכדים ונינים'],['gp','סבים וסבתות'],['un','דודים ודודות'],['co','בני דודים ואחיינים'],['il','משפחה מנישואים'],['ot','שאר המשפחה']];
+const myKey=()=>'me:'+(me?.email||''),myId=()=>{try{return localStorage.getItem(myKey())||''}catch{return''}};
+function close1(a,b){const L=BT_[blood(a,b)],w=x=>gg(b,...x),t=blood(a,b),[u,v]=t?t.split(',').map(Number):[];
+  if(sp(P[a]).includes(b))return['sp',arr(P[a].ex).includes(b)?w(['בן זוג לשעבר','בת זוג לשעבר']):w(['בעל','אישה'])];
+  const via=()=>{const p=path(a,b);if(!p)return'';const[,f,l]=p[p.length-1];return w({p:['אבא','אמא'],s:['בעל','אישה'],b:['אח','אחות'],c:['בן','בת']}[l])+' של '+big(P[f])};
+  if(t){const g=v===0?(u===1?'pa':'gp'):u===0?(v===1?'ki':'gr'):u===1&&v===1?'si':v===1?'un':'co';return[g,L?w(L):via(),u+v]}
+  for(const s of sp(P[b])){const x=blood(a,s);if(x&&/^[2-9],1$/.test(x))return['un',BT_[x]?w(BT_[x])+' מנישואים':via(),+x[0]+1]}
+  const T=term(a,b);if(T)return['il',T.replace(/^ה/,'')];
+  for(const s of sp(P[a]))if(blood(s,b))return['il',BT_[blood(s,b)]?w(BT_[blood(s,b)])+' של '+big(P[s]):via()];
+  for(const s of sp(P[b]))if(blood(a,s)||sp(P[a]).some(q=>blood(q,s)))return['il',via()];
+  return['ot',via()]}
+const BT_={'0,1':['בן','בת'],'0,2':['נכד','נכדה'],'0,3':['נין','נינה'],'1,0':['אבא','אמא'],'2,0':['סבא','סבתא'],'3,0':['סבא רבא','סבתא רבתא'],'1,1':['אח','אחות'],'1,2':['אחיין','אחיינית'],'2,1':['דוד','דודה'],'2,2':['בן דוד','בת דודה']};
+/* families stay together, oldest family first, eldest child first */
+const elder=(ids,far={})=>{const key=i=>par(P[i]).join('|')||[i,...sp(P[i])].sort().join('|'),mn={};for(const i of ids){const k=key(i),d=okD(P[i].b)?P[i].b:'9';if(!mn[k]||d<mn[k])mn[k]=d}
+  return ids.sort((a,b)=>{const x=key(a),y=key(b),n=(far[a]||0)-(far[b]||0);return n||(x!==y?mn[x].localeCompare(mn[y])||x.localeCompare(y):par(P[a]).length?byO(a,b):fem(a)-fem(b))})};
+$('#srt').onclick=e=>{const b=e.target.closest('button');if(b){near=b.dataset.s==='near';list()}};
+$('#nr').onchange=e=>{nid=e.target.value;nf='';list()};
+$('#nme').onclick=()=>{if(!P[nid])return;const on=myId()===nid;try{on?localStorage.removeItem(myKey()):localStorage.setItem(myKey(),nid)}catch{}toast(on?'הסימון הוסר':'מעכשיו הרשימה תיפתח לפי הקרבה אליך');list()};
+function nearList(match){const G=Object.fromEntries(NG.map(g=>[g[0],[]])),lb={},far={};for(const i in P)if(i!==nid){const[g,t,n]=close1(nid,i);G[g].push(i);lb[i]=t;far[i]=n}
+  if(nf&&!G[nf].length)nf='';const has=NG.filter(g=>G[g[0]].length);
+  $('#chips').innerHTML=[['','כולם'],...has].map(g=>`<button class="btn" data-k="${g[0]}" aria-pressed="${nf===g[0]}">${g[1]}</button>`).join('');
+  $('#list').innerHTML=has.filter(g=>!nf||g[0]===nf).map(([k,t])=>{const ids=elder(G[k].filter(match),far);return ids.length?`<h3>${k==='sp'&&ids.length===1?gg(ids[0],'בן זוג','בת זוג'):t} <small>${ids.length}</small></h3>`+ids.map(i=>line(i,`<span class="rt">${esc(lb[i])}</span>`)).join(''):''}).join('')||'<p>לא נמצא אדם בשם הזה.</p>'}
 $('#q').oninput=()=>list();
 const line=(i,extra='')=>`<button class="pl" data-p="${esc(i)}">${av(P[i])}<span><b>${esc(name(i))}${P[i].dead?' ז״ל':''}</b><span class="soft">${esc(sub(i))}</span></span>${extra}</button>`;
-function list(){const q=$('#q').value.trim(),ids=Object.keys(P).sort((a,b)=>(P[a].last||'תתת').localeCompare(P[b].last||'תתת','he')||name(a).localeCompare(name(b),'he')).filter(i=>(!q||q.split(/\s+/).every(w=>[name(i),P[i].nick,P[i].maiden].join(' ').includes(w)))&&(filter!=='date'||!hd(P[i],'b'))&&(filter!=='pic'||!src(P[i])));
+function list(){const q=$('#q').value.trim(),match=i=>!q||q.split(/\s+/).every(w=>[name(i),P[i].nick,P[i].maiden].join(' ').includes(w));
+  if(!P[nid])nid=P[myId()]?myId():P[focus]?focus:Object.keys(P)[0]||'';$('#srt').innerHTML=[['name','לפי שם'],['near','לפי קרבה']].map(x=>`<button class="btn" data-s="${x[0]}" aria-pressed="${near===(x[0]==='near')}">${x[1]}</button>`).join('');
+  $('#nrw').hidden=!near;if(near&&nid){$('#nr').innerHTML=opts(nid,'בחירה');$('#nr').options[0].remove();$('#nme').setAttribute('aria-pressed',myId()===nid);return nearList(match)}
+  const ids=Object.keys(P).sort((a,b)=>(P[a].last||'תתת').localeCompare(P[b].last||'תתת','he')||name(a).localeCompare(name(b),'he')).filter(i=>(!q||q.split(/\s+/).every(w=>[name(i),P[i].nick,P[i].maiden].join(' ').includes(w)))&&(filter!=='date'||!hd(P[i],'b'))&&(filter!=='pic'||!src(P[i])));
   $('#chips').innerHTML=FL.map(f=>`<button class="btn" data-k="${f[0]}" aria-pressed="${filter===f[0]}">${f[1]}</button>`).join('')+`<span class="soft">${ids.length} אנשים</span>`;
   $('#list').innerHTML=ids.map(i=>line(i)).join('')||'<p>לא נמצא אדם בשם הזה.</p>'}
 function days(){const ev=[];for(const i in P)for(const k of['b','d']){if(k==='b'&&P[i].dead)continue;const h=hd(P[i],k),n=h&&next(h,k);if(n)ev.push({i,k,h,...n,a:h.y?n.h.y-h.y:0})}
@@ -678,7 +707,7 @@ let began=false;
 function enter(u){gate(u);if(u.state!=='in'||began)return;began=true;role=u.role;me=u.me;canEdit=role==='admin'||role==='editor';assets=canEdit?{upload:PUT}:null;dl={save:1};$('#who').textContent=`${me.name} (${RL[role]})`;drawNav();
   const timer=setTimeout(()=>{if(!loaded)say('עדיין אין חיבור לנתונים. ממשיך לנסות…')},10000);
   STORE.watch('settings/main',d=>{if(!d)return;settings=d;if(typeof d.title==='string'&&d.title){$('#title').textContent=d.title;document.title=d.title}if(d.houses&&typeof d.houses==='object'){HM=Object.fromEntries(Object.entries(d.houses).filter(x=>Number.isInteger(x[1])&&x[1]>=0))}const was=focus===root||!root;if(d.root&&d.root!==root){root=d.root;if(was)focus=root}if(loaded){render();if(was&&view==='tree')fit(true)}},()=>{});
-  STORE.watch('people',(n,cached)=>{if(!Object.keys(n).length&&cached)return;clearTimeout(timer);P=n;const f=!loaded;loaded=true;say(Object.keys(n).length?'':'העץ עדיין ריק.',true);if(!P[focus])focus=P[root]?root:null;render();if(f||!L){drawTree();fit(true)}},()=>{clearTimeout(timer);say(loaded?'':'לא הצלחתי לטעון את העץ. כדאי לרענן את הדף.');if(loaded)toast('החיבור נותק. כדאי לרענן את הדף.')});
+  STORE.watch('people',(n,cached)=>{if(!Object.keys(n).length&&cached)return;clearTimeout(timer);P=n;const f=!loaded;loaded=true;say(Object.keys(n).length?'':'העץ עדיין ריק.',true);if(f&&P[myId()]){near=true;nid=myId()}if(!P[focus])focus=P[root]?root:null;render();if(f||!L){drawTree();fit(true)}},()=>{clearTimeout(timer);say(loaded?'':'לא הצלחתי לטעון את העץ. כדאי לרענן את הדף.');if(loaded)toast('החיבור נותק. כדאי לרענן את הדף.')});
   if(role==='admin'){STORE.watch('requests',v=>{RQ=v;count()},()=>{},{where:['status','==','pending']});STORE.watch('joins',v=>{JN=v;count()},()=>{});STORE.watch('members',v=>{MB=v;if(view==='req')reqs()},()=>{})}
   else if(canEdit)STORE.watch('requests',v=>{RQ=v;count()},()=>{},{where:['by','==',me.email]})}
 setView('tree');drawNav();const boot=()=>STORE.onUser(enter);window.STORE?boot():addEventListener('store',boot,{once:true});
