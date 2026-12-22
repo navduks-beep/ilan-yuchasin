@@ -9,14 +9,18 @@ service cloud.firestore {
     function role() { return get(/databases/$(db)/documents/members/$(me())).data.role; }
     function admin() { return owner() || (known() && role() == 'admin'); }
     function editor() { return owner() || (known() && role() in ['admin', 'editor']); }
-    function member() { return owner() || (known() && role() in ['admin', 'editor', 'viewer']); }
+    function full() { return owner() || (known() && role() in ['admin', 'editor', 'full']); }
+    function member() { return owner() || (known() && role() in ['admin', 'editor', 'full', 'viewer']); }
 
-    // העץ עצמו: כל בן משפחה מאושר רואה, רק מנהל משנה
-    match /people/{id}   { allow read: if member(); allow write: if admin(); }
+    // העץ עצמו: רק מי שקיבל צפייה מלאה רואה, רק מנהל משנה
+    match /people/{id}   { allow read: if full(); allow write: if admin(); }
+    // עותק מצומצם לצפייה מוגבלת: בלי שנת לידה, אלבומים ותמונות ילדים
+    match /pub/{id}      { allow read: if member(); allow write: if admin(); }
+    match /openph/{id}   { allow read, write: if admin(); }
     match /settings/{id} { allow read: if member(); allow write: if admin(); }
 
     match /photos/{id} {
-      allow get: if member();
+      allow get: if full() || (member() && exists(/databases/$(db)/documents/openph/$(id)));
       allow list, update, delete: if admin();
       allow create: if editor() && request.resource.data.keys().hasOnly(['by', 'at', 'd'])
         && request.resource.data.by == me() && request.resource.data.d is string && request.resource.data.d.size() < 1000000;
