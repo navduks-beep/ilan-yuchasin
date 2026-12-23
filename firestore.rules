@@ -1,7 +1,11 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
-    function signed() { return request.auth != null && request.auth.token.email_verified == true; }
+    // כניסה בקישור אישי, בלי Google: חשבון שקיים רק באתר הזה, עם סיסמה אקראית שנמצאת רק בקישור.
+    // בלי רשומה באוסף members חשבון כזה לא פותח כלום
+    function key() { return request.auth.token.firebase.sign_in_provider == 'password'
+      && request.auth.token.email.matches('k[a-z2-7]{20}@ilan-yuchasin[.]firebaseapp[.]com'); }
+    function signed() { return request.auth != null && (request.auth.token.email_verified == true || key()); }
     function me() { return request.auth.token.email.lower(); }
     // כתובת המנהל הראשי. יש להחליף לפני הפרסום ב-Firebase
     function owner() { return signed() && me() == 'OWNER_EMAIL_HERE'; }
@@ -100,11 +104,23 @@ service cloud.firestore {
       allow create: if admin() || (signed() && me() == email && joins(request.resource.data));
       allow list, update, delete: if admin();
     }
+    // בקשת הצטרפות: בחשבון Google, או בלי חשבון למי שמחזיק בקישור לקבוצה שעוד בתוקף
+    function group(g) { return get(/databases/$(db)/documents/invites/$(g)).data.role == 'group'
+      && get(/databases/$(db)/documents/invites/$(g)).data.exp > request.time.toMillis(); }
     match /joins/{email} {
       allow get: if admin() || (signed() && me() == email);
       allow list, delete: if admin();
-      allow create, update: if signed() && me() == email && request.resource.data.keys().hasOnly(['name', 'at'])
-        && request.resource.data.name is string && request.resource.data.name.size() < 80;
+      allow create, update: if signed() && me() == email && request.resource.data.keys().hasOnly(['name', 'at', 'g', 'k'])
+        && request.resource.data.name is string && request.resource.data.name.size() < 80
+        && (!key() || (group(request.resource.data.g) && request.resource.data.k is string && request.resource.data.k.size() < 80));
+    }
+    // הקישורים האישיים, כדי שהמנהל יוכל לשלוח שוב, להחליף או לבטל
+    match /keys/{email} { allow read, write: if admin(); }
+    // מתי כל אחד נכנס לאחרונה ובכמה מכשירים. כל אחד כותב רק על עצמו, ורק המנהל רואה
+    match /seen/{email} {
+      allow read, delete: if admin();
+      allow create, update: if known() && me() == email && request.resource.data.keys().hasOnly(['at', 'd'])
+        && request.resource.data.at is int && request.resource.data.d is map && request.resource.data.d.size() <= 40;
     }
   }
 }
