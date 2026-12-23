@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8">
+<title>כניסה לאפליקציה</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#28335f">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="../icons/192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Frank+Ruhl+Libre:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbf7ec,#141a30);--card:light-dark(#fffdf7,#1e2745);--ink:light-dark(#1d2440,#f3eedf);--soft:light-dark(#5b6078,#b9bdd0);--line:light-dark(#e4dac0,#38426a);--link:light-dark(#28335f,#a9b8f2)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:18px/1.55 Assistant,Arial,sans-serif}
+h1,h2{font-family:"Frank Ruhl Libre",David,serif;line-height:1.15;margin:0;font-weight:700}
+h1{font-size:32px}h2{font-size:23px}p{margin:0}
+[hidden]{display:none!important}
+a{color:var(--link)}
+.btn{display:flex;align-items:center;justify-content:center;min-height:56px;padding:10px 22px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:700 19px Assistant,Arial,sans-serif;text-decoration:none;cursor:pointer;width:100%}
+.main{background:#28335f;color:#fff;border-color:#c9a04c}
+.soft{color:var(--soft)}
+:focus-visible{outline:3px solid #c9a04c;outline-offset:2px}
+body{background:#28335f;color:#fff;display:grid;place-items:center;padding:20px}
+main{background:var(--card);color:var(--ink);border:2px solid #c9a04c;border-radius:24px;padding:28px 24px;max-width:400px;width:100%;display:grid;gap:18px;text-align:center}
+img{width:72px;height:72px;border-radius:18px;margin:0 auto}
+</style></head>
+<body>
+<main><img src="../icons/512m.png" alt=""><h1 id="h">כניסה לאפליקציה</h1><p id="p">בוחרים את חשבון Google שלכם, וחוזרים לאפליקציה.</p>
+<button class="btn main" id="g" hidden>כניסה עם Google</button><a class="btn main" id="b" hidden>חזרה לאפליקציה</a><p id="e" role="alert" class="soft"></p></main>
+<script type="module">
+/* This page is opened only by the Android app. Google allows entry in a real browser and not inside an app window, so the entry
+   happens here and its answer goes back to the app. It is encrypted with a one-time key that only the app and this page know,
+   and it is addressed to that app alone. Nothing is saved here. */
+const $=i=>document.getElementById(i),say=(h,p)=>{$('h').textContent=h;$('p').textContent=p};
+let m=/^#([\w-]{16})\.([\w-]{43})$/.exec(location.hash);
+try{if(m)sessionStorage.setItem('door',m[0]);else m=/^#([\w-]{16})\.([\w-]{43})$/.exec(sessionStorage.getItem('door')||'')}catch{}
+history.replaceState(null,'',location.pathname);
+if(!m)say('כניסה לאפליקציה','הדף הזה נפתח מתוך האפליקציה. חוזרים אליה ולוחצים שוב ״כניסה עם Google״.');
+else try{
+  const [{firebaseConfig},{initializeApp},A]=await Promise.all([import('../js/config.js'),import('../js/vendor/firebase-app.js'),import('../js/vendor/firebase-auth.js')]);
+  const auth=A.initializeAuth(initializeApp(firebaseConfig),{persistence:A.inMemoryPersistence,popupRedirectResolver:A.browserPopupRedirectResolver});auth.languageCode='he';
+  const un=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),en=new TextEncoder();
+  $('g').hidden=false;$('g').onclick=async()=>{$('e').textContent='';try{
+    const G=new A.GoogleAuthProvider();G.setCustomParameters({prompt:'select_account'});
+    const c=A.GoogleAuthProvider.credentialFromResult(await A.signInWithPopup(auth,G));if(!c)throw Error('empty');
+    const k=await crypto.subtle.importKey('raw',un(m[2]),'AES-GCM',false,['encrypt']),iv=crypto.getRandomValues(new Uint8Array(12));
+    const x=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:en.encode(m[1])},k,en.encode(JSON.stringify({i:c.idToken||'',a:c.accessToken||''})));
+    try{sessionStorage.removeItem('door')}catch{}
+    $('b').href=`intent://google?s=${m[1]}&v=${b64(iv)}&c=${b64(x)}#Intent;scheme=ilanyuchasin;package=io.github.navduksbeep.ilanyuchasin;end`;
+    $('g').hidden=true;$('b').hidden=false;say('נכנסתם','עוד לחיצה אחת, והעץ נפתח באפליקציה.');$('b').focus();$('b').click();
+  }catch(e){const c=e?.code||'';$('e').textContent=/closed-by-user|cancelled/.test(c)?'הכניסה בוטלה. אפשר לנסות שוב.':/popup-blocked/.test(c)?'הדפדפן חסם את חלון הכניסה. צריך לאפשר חלונות קופצים ולנסות שוב.':/network/.test(c)?'אין חיבור לאינטרנט.':'הכניסה נכשלה. אפשר לנסות שוב.'}}
+}catch{say('אין חיבור','כדאי לבדוק את האינטרנט ולטעון את הדף מחדש.')}
+</script>
+</body></html>

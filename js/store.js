@@ -28,7 +28,9 @@ else boot().catch(e => { console.error(e); emit({ state: 'error' }); });
 async function boot() {
   const [{ initializeApp, deleteApp }, A, F] = await Promise.all([
     import('./vendor/firebase-app.js'), import('./vendor/firebase-auth.js'), import('./vendor/firebase-firestore.js')]);
-  const app = initializeApp(firebaseConfig), auth = A.getAuth(app);
+  const app = initializeApp(firebaseConfig),
+    /* inside the Android app there are no pop-up windows, so the part that handles them is left out */
+    auth = window.ILAN ? A.initializeAuth(app, { persistence: [A.indexedDBLocalPersistence, A.browserLocalPersistence] }) : A.getAuth(app);
   auth.languageCode = 'he';
   const fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) });
   const clean = d => JSON.parse(JSON.stringify(d));
@@ -72,7 +74,10 @@ async function boot() {
 
   /* removes the family data kept on this device */
   const wipe = async () => { stop?.(); try { await F.terminate(fs); await F.clearIndexedDbPersistence(fs); } catch {} };
-  STORE.signIn = () => { const g = new A.GoogleAuthProvider(); g.setCustomParameters({ prompt: 'select_account' }); return A.signInWithPopup(auth, g); };
+  /* inside the Android app: Google opens in the phone's browser, and its answer comes back to the app */
+  const fromG = x => A.signInWithCredential(auth, A.GoogleAuthProvider.credential(x.i || null, x.a || null));
+  if (window.ILAN) { addEventListener('ilan', e => { if (e.detail.k === 'google' && e.detail.v) fromG(e.detail.v).catch(() => {}); }); ILAN.ready('site'); }
+  STORE.signIn = () => { if (window.ILAN) return ILAN.ask('google').then(fromG, e => { if (e.code === 'again') return new Promise(() => {}); throw e; }); const g = new A.GoogleAuthProvider(); g.setCustomParameters({ prompt: 'select_account' }); return A.signInWithPopup(auth, g); };
   STORE.signOut = async () => { bye = true; stop?.(); await A.signOut(auth); for (const k of ['mykey', 'seen', 'was']) mem(k, null); await wipe(); location.reload(); };
   STORE.askJoin = async name => { await F.setDoc(ref('joins/' + me.email), { name, at: Date.now() }); emit({ state: 'waiting', me }); };
 
