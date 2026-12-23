@@ -329,6 +329,8 @@ dialog[open]:has(#ef){display:flex;flex-direction:column;overflow:hidden;height:
 #dtl input,#ff input{scroll-margin-block:96px 118px}
 /* thin scroll bars in the colours of the site, for computers where they are always visible */
 @media(hover:hover) and (pointer:fine){*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--soft) 45%,transparent) transparent}#gt,#gp,.strip,.al .sc{scrollbar-width:none}}
+/* on screens with a fractional scale a sliver of the row above could show under the header */
+#stage{clip-path:inset(2px 0 0)}
 </style>
 <dialog id="dlg" aria-label="פרטים"></dialog>
 <dialog id="ask" aria-label="שליחה לאישור"></dialog>
@@ -1746,7 +1748,7 @@ async function install(){if(ipE){const e=ipE;ipE=null;e.prompt();try{await e.use
   show(head('התקנה כאפליקציה','סמל במסך הבית, בלי חנות אפליקציות')+`<div class="db"><ol class="stp">${st.map(x=>`<li>${x}</li>`).join('')}</ol><p class="soft" style="margin:0">האפליקציה מתעדכנת לבד. אין צורך להוריד גרסאות חדשות.</p></div>`);
   const b=$('#ick');if(b)b.onclick=async()=>{try{await navigator.clipboard.writeText(kUrl(k));b.textContent='הועתק'}catch{myLink()}}}
 const noIns=()=>{try{return localStorage.getItem('noins')==='1'}catch{return true}},insCard=()=>isApp()||noIns()||!ipE&&!isIOS?'':'<div class="cardb"><h3>להתקין כאפליקציה?</h3><p class="soft">סמל במסך הבית, ונכנסים בלחיצה אחת.</p><div class="row"><button class="btn main" data-ins>התקנה</button><button class="btn" data-nins>לא עכשיו</button></div></div>';
-const VER='d42b74de0784',UPK='upv',upW=()=>Math.floor(Date.now()/9e5);let upT=0,upV='';
+const VER='8a8e839840c0',UPK='upv',upW=()=>Math.floor(Date.now()/9e5);let upT=0,upV='';
 const upGo=v=>{try{sessionStorage.setItem(UPK,v+'@'+upW())}catch{}location.reload()};
 /* coming back to the app loads the new version at once, unless something is open; otherwise a line with a button appears */
 async function upCheck(back){if(document.hidden||Date.now()-upT<3e4)return;upT=Date.now();let v='',l='';try{v=(await(await fetch('version.json',{cache:'no-store'})).json()).v}catch{return}if(typeof v!=='string'||!v||v===VER)return;
