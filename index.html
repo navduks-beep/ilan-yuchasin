@@ -289,7 +289,7 @@ header .bdm{display:none}
 .nd .kt,.nd .kt.l2{position:static;transform:none;display:table;margin:0 auto 3px;max-width:118px;width:auto;background:light-dark(#e6eaf8,#2c3868);color:light-dark(#28335f,#e6eaff);border:0;border-radius:9px;padding:0 9px 1px;font-size:13.5px;font-weight:700;line-height:1.35;white-space:nowrap}
 .nd .kt.l2{font-size:12px;padding:0 5px 1px;letter-spacing:-.1px}.nd.i .kt{background:#c9a04c;color:#1d2440}.nd.k .av{margin-bottom:5px}
 .nd.sel .av{box-shadow:0 0 0 4px var(--bg),0 0 0 8px #c9a04c}
-#v-tree::before{content:"";position:absolute;inset:0 0 auto;height:78px;background:linear-gradient(var(--bg) 58%,transparent);z-index:1;pointer-events:none}#gens,#msg{z-index:1}
+#v-tree::before{content:"";position:absolute;inset:-1px 0 auto;height:79px;background:linear-gradient(var(--bg) 58%,transparent);z-index:1;pointer-events:none}#gens,#msg{z-index:1}
 /* the card beside the tree */
 @media(min-width:1080px){dialog.side{position:fixed;inset:var(--ht,66px) auto 0 0;margin:0;width:430px;max-width:none;height:auto;max-height:none;border-radius:0;border-right:2px solid #c9a04c;box-shadow:8px 0 30px #0b102433;z-index:6}body.sc #zoom{left:446px}}
 /* one detail at a time */
@@ -327,6 +327,8 @@ dialog[open]:has(#ef){display:flex;flex-direction:column;overflow:hidden;height:
 @media(max-width:760px) and (max-height:540px){body:has(input:not([type=checkbox],[type=radio],[type=file]):focus,textarea:focus) #tabs{display:none}dialog .dh{padding-block:8px}dialog .dh h2{font-size:21px}dialog .dots{display:none}}
 /* a field that gets the focus is not left under the bar with the save button */
 #dtl input,#ff input{scroll-margin-block:96px 118px}
+/* thin scroll bars in the colours of the site, for computers where they are always visible */
+@media(hover:hover) and (pointer:fine){*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--soft) 45%,transparent) transparent}#gt,#gp,.strip,.al .sc{scrollbar-width:none}}
 </style>
 <dialog id="dlg" aria-label="פרטים"></dialog>
 <dialog id="ask" aria-label="שליחה לאישור"></dialog>
@@ -1744,7 +1746,7 @@ async function install(){if(ipE){const e=ipE;ipE=null;e.prompt();try{await e.use
   show(head('התקנה כאפליקציה','סמל במסך הבית, בלי חנות אפליקציות')+`<div class="db"><ol class="stp">${st.map(x=>`<li>${x}</li>`).join('')}</ol><p class="soft" style="margin:0">האפליקציה מתעדכנת לבד. אין צורך להוריד גרסאות חדשות.</p></div>`);
   const b=$('#ick');if(b)b.onclick=async()=>{try{await navigator.clipboard.writeText(kUrl(k));b.textContent='הועתק'}catch{myLink()}}}
 const noIns=()=>{try{return localStorage.getItem('noins')==='1'}catch{return true}},insCard=()=>isApp()||noIns()||!ipE&&!isIOS?'':'<div class="cardb"><h3>להתקין כאפליקציה?</h3><p class="soft">סמל במסך הבית, ונכנסים בלחיצה אחת.</p><div class="row"><button class="btn main" data-ins>התקנה</button><button class="btn" data-nins>לא עכשיו</button></div></div>';
-const VER='67ef69b1f4f9',UPK='upv',upW=()=>Math.floor(Date.now()/9e5);let upT=0,upV='';
+const VER='d42b74de0784',UPK='upv',upW=()=>Math.floor(Date.now()/9e5);let upT=0,upV='';
 const upGo=v=>{try{sessionStorage.setItem(UPK,v+'@'+upW())}catch{}location.reload()};
 /* coming back to the app loads the new version at once, unless something is open; otherwise a line with a button appears */
 async function upCheck(back){if(document.hidden||Date.now()-upT<3e4)return;upT=Date.now();let v='',l='';try{v=(await(await fetch('version.json',{cache:'no-store'})).json()).v}catch{return}if(typeof v!=='string'||!v||v===VER)return;
