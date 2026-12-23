@@ -563,7 +563,9 @@ const rings=()=>{const f=focus,S=sp(P[f]),pa=par(P[f]),K=kids(f),SP=S.flatMap(j=
 /* first: the widest circle of relatives that can still be read on this screen, all of it inside the screen */
 function fit(first){if(!L)return;const s=$('#stage'),s0=sideW(),ph=s.clientWidth<700,off=s0+(ph?0:58),w=s.clientWidth-off,h=s.clientHeight;if(w<80||!h)return;const top=68,bot=16,lo=ph?.58:.64,box=N=>({x0:Math.min(...N.map(n=>n.x))-70,x1:Math.max(...N.map(n=>n.x))+70,y0:Math.min(...N.map(n=>n.y-n.s/2))-36,y1:Math.max(...N.map(n=>n.y+n.s/2))+FH+6});
   const kw=b=>Math.min((w-20)/(b.x1-b.x0),1.1),ka=b=>Math.min(kw(b),(h-top-bot)/(b.y1-b.y0));let b=L.b,k=ka(b);
-  if(first&&k<lo){let ok=ph&&kw(b)>=lo;if(!ok)for(const q of rings()){const S=new Set(q),N=L.N.filter(n=>S.has(n.i));if(!N.length)continue;b=box(N);k=ka(b);if(k>=lo||ph&&kw(b)>=lo){ok=true;break}}
+  if(first&&k<lo){let ok=ph&&kw(b)>=lo;
+    /* the parents on both sides stay on the screen even when everything has to be a little smaller */
+    if(!ok){const Q=rings(),pass=(from,to,min)=>Q.slice(from,to).some(q=>{const S=new Set(q),N=L.N.filter(n=>S.has(n.i));if(!N.length)return false;b=box(N);k=ka(b);return k>=min||ph&&kw(b)>=min});ok=pass(0,4,lo)||pass(2,5,.55)||pass(5,7,lo)}
     /* on a phone the rows may go on below the screen, but never be cut at the top */
     /* too many branches to read: the children's own families fold, and open again with + */
     if(!ok&&!tight&&!shut.size&&!hl){const c=[...kids(focus),...sp(P[focus]).flatMap(kids)].filter(j=>kids(j).length);if(c.length){shut=new Set(c);drawTree();return fit(true)}}
@@ -1742,7 +1744,7 @@ async function install(){if(ipE){const e=ipE;ipE=null;e.prompt();try{await e.use
   show(head('התקנה כאפליקציה','סמל במסך הבית, בלי חנות אפליקציות')+`<div class="db"><ol class="stp">${st.map(x=>`<li>${x}</li>`).join('')}</ol><p class="soft" style="margin:0">האפליקציה מתעדכנת לבד. אין צורך להוריד גרסאות חדשות.</p></div>`);
   const b=$('#ick');if(b)b.onclick=async()=>{try{await navigator.clipboard.writeText(kUrl(k));b.textContent='הועתק'}catch{myLink()}}}
 const noIns=()=>{try{return localStorage.getItem('noins')==='1'}catch{return true}},insCard=()=>isApp()||noIns()||!ipE&&!isIOS?'':'<div class="cardb"><h3>להתקין כאפליקציה?</h3><p class="soft">סמל במסך הבית, ונכנסים בלחיצה אחת.</p><div class="row"><button class="btn main" data-ins>התקנה</button><button class="btn" data-nins>לא עכשיו</button></div></div>';
-const VER='4b52ed5ce260',UPK='upv',upW=()=>Math.floor(Date.now()/9e5);let upT=0,upV='';
+const VER='67ef69b1f4f9',UPK='upv',upW=()=>Math.floor(Date.now()/9e5);let upT=0,upV='';
 const upGo=v=>{try{sessionStorage.setItem(UPK,v+'@'+upW())}catch{}location.reload()};
 /* coming back to the app loads the new version at once, unless something is open; otherwise a line with a button appears */
 async function upCheck(back){if(document.hidden||Date.now()-upT<3e4)return;upT=Date.now();let v='',l='';try{v=(await(await fetch('version.json',{cache:'no-store'})).json()).v}catch{return}if(typeof v!=='string'||!v||v===VER)return;
