@@ -1,23 +1,24 @@
 /* All access to Firebase goes through window.STORE. The page itself knows nothing about Firebase. */
 import { firebaseConfig } from './config.js';
 
-/* Links end with #i=<code> (invitation, entry with Google), #k=<id>.<secret> (personal entry, no Google) or #g=<code> (group).
+/* Links end with #i=<code> (invitation, entry with Google), #k=<id>.<secret> (personal entry, no Google) #g=<code> (group)
+   or #u=<file>.<secret> (an encrypted update for the manager).
    The part after # is never sent to a server; here it is kept only until it is used. */
-const Q = { i: 'inv', k: 'key', g: 'grp' }, L = {};
-const hm = /^#([ikg])=([\w.-]{20,80})$/.exec(location.hash);
+const Q = { i: 'inv', k: 'key', g: 'grp', u: 'upd' }, L = {};
+const hm = /^#([ikgu])=([\w.-]{20,80})$/.exec(location.hash);
 if (hm) { L[hm[1]] = hm[2]; history.replaceState(null, '', location.pathname); }
 try {
   if (hm) for (const x in Q) x === hm[1] ? sessionStorage.setItem(Q[x], hm[2]) : sessionStorage.removeItem(Q[x]);
   else for (const x in Q) L[x] = sessionStorage.getItem(Q[x]);
 } catch {}
 const spent = x => { L[x] = null; try { sessionStorage.removeItem(Q[x]); } catch {} };
-addEventListener('hashchange', () => { if (/^#[ikg]=/.test(location.hash)) location.reload(); });
+addEventListener('hashchange', () => { if (/^#[ikgu]=/.test(location.hash)) location.reload(); });
 const mem = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { return null; } };
 
 const listeners = new Set();
 let current = { state: 'loading' };
 const emit = s => { current = s; listeners.forEach(f => f(s)); };
-const STORE = { onUser(f) { listeners.add(f); f(current); } };
+const STORE = { onUser(f) { listeners.add(f); f(current); }, link: x => L[x] || null, spent };
 window.STORE = STORE;
 window.dispatchEvent(new Event('store'));
 
@@ -155,7 +156,7 @@ async function boot() {
       /* somebody was in here and is not any more: the family data goes too */
       if (mem('was')) { bye = true; mem('was', null); await wipe(); return location.reload(); }
       const g = mem('gone'); mem('gone', null);
-      return emit({ state: 'out', inv: !!L.i, grp: !!L.g, kerr: g ? 'gone' : kerr });
+      return emit({ state: 'out', inv: !!L.i, grp: !!L.g, upd: !!L.u, kerr: g ? 'gone' : kerr });
     }
     me = { email: u.email.toLowerCase(), name: u.displayName || u.email, key: isKey(u.email.toLowerCase()) };
     const mine = 'members/' + me.email, named = d => { if (me.key && d?.name) me.name = d.name; };
