@@ -1966,11 +1966,12 @@ function checks(){const o=[],Y=(a,b)=>(utc(b)-utc(a))/DAY/365.25,add=(k,t,...p)=
   return o}
 /* ---------- children with one known parent, who has a husband or a wife ----------
    In the checks of the manager: is the other one a parent too? One tap answers. Nothing changes without an answer.
-   two: both of the couple have children of their own, so these are probably from earlier marriages, and they are only listed below */
+   two: both of the couple have children of their own, so these are probably from earlier marriages, and they are only listed below. A child of the
+   mother who carries the family name of her husband is not such a sign: he is probably of them both */
 let tpL=null;const yesK=(k,y)=>'y-'+k+'-'+y,tpS=k=>P[P[k].father]?'mother':'father';
-function onePar(){AC=new Map();const G=new Map(),alone=y=>kids(y).some(k=>par(P[k]).length===1);
-  for(const k in P){const x=par(P[k]);if(x.length!==1)continue;const s=tpS(k),l=sp(P[x[0]]).filter(y=>fitP(y,k,s)&&!settings.okc?.[yesK(k,y)]);if(!l.length)continue;const z=[x[0],...l].join('|');G.has(z)?G.get(z).k.push(k):G.set(z,{x:x[0],l,s,k:[k]})}
-  return[...G.values()].map(g=>({...g,k:g.k.sort(byO),two:g.l.every(alone)})).sort((a,b)=>b.k.length-a.k.length||byN(a.x,b.x))}
+function onePar(){AC=new Map();const G=new Map(),lone=y=>kids(y).filter(k=>par(P[k]).length===1),nm=(k,f)=>!!P[k].last&&P[k].last===P[f].last,apart=(k,x,y,s)=>s==='mother'?lone(y).some(j=>!nm(j,x)):!nm(k,y)&&lone(y).length>0;
+  for(const k in P){const x=par(P[k]);if(x.length!==1)continue;const s=tpS(k),l=sp(P[x[0]]).filter(y=>fitP(y,k,s)&&!settings.okc?.[yesK(k,y)]);if(!l.length)continue;const two=l.every(y=>apart(k,x[0],y,s)),z=[x[0],...l,two].join('|');G.has(z)?G.get(z).k.push(k):G.set(z,{x:x[0],l,s,two,k:[k]})}
+  return[...G.values()].map(g=>({...g,k:g.k.sort(byO)})).sort((a,b)=>b.k.length-a.k.length||byN(a.x,b.x))}
 const oneN=()=>onePar().filter(g=>!g.two).reduce((a,g)=>a+g.k.length,0);
 /* the list stays in its place while it is being answered, so that nothing moves under the finger */
 function tpHTML(){tpL??=onePar();const L0=tpL.map(g=>({...g,k:g.k.filter(k=>P[k]&&P[g.x]),l:g.l.filter(y=>P[y])})).filter(g=>g.k.length&&g.l.length);if(!L0.length)return'';
@@ -2163,7 +2164,7 @@ async function install(){if(ipE){const e=ipE;ipE=null;e.prompt();try{await e.use
   show(head('התקנה כאפליקציה','סמל במסך הבית, בלי חנות אפליקציות')+`<div class="db"><ol class="stp">${st.map(x=>`<li>${x}</li>`).join('')}</ol><p class="soft" style="margin:0">האפליקציה מתעדכנת לבד. אין צורך להוריד גרסאות חדשות.</p></div>`);
   const b=$('#ick');if(b)b.onclick=async()=>{try{await navigator.clipboard.writeText(kUrl(k));b.textContent='הועתק'}catch{myLink()}}}
 const noIns=()=>{try{return localStorage.getItem('noins')==='1'}catch{return true}},insCard=()=>isApp()||noIns()||!ipE&&!isIOS?'':'<div class="cardb"><h3>להתקין כאפליקציה?</h3><p class="soft">סמל במסך הבית, ונכנסים בלחיצה אחת.</p><div class="row"><button class="btn main" data-ins>התקנה</button><button class="btn" data-nins>לא עכשיו</button></div></div>';
-const VER='2ef69abb4a8d',UPK='upv',upW=()=>Math.floor(Date.now()/9e5);let upT=0,upV='';
+const VER='0533930a155b',UPK='upv',upW=()=>Math.floor(Date.now()/9e5);let upT=0,upV='';
 const upGo=v=>{try{sessionStorage.setItem(UPK,v+'@'+upW())}catch{}location.reload()};
 /* coming back to the app loads the new version at once, unless something is open; otherwise a line with a button appears */
 async function upCheck(back){if(document.hidden||Date.now()-upT<3e4)return;upT=Date.now();let v='',l='';try{v=(await(await fetch('version.json',{cache:'no-store'})).json()).v}catch{return}if(typeof v!=='string'||!v||v===VER)return;
