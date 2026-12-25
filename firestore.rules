@@ -5,7 +5,8 @@ service cloud.firestore {
     // בלי רשומה באוסף members חשבון כזה לא פותח כלום
     function key() { return request.auth.token.firebase.sign_in_provider == 'password'
       && request.auth.token.email.matches('k[a-z2-7]{20}@ilan-yuchasin[.]firebaseapp[.]com'); }
-    function signed() { return request.auth != null && (request.auth.token.email_verified == true || key()); }
+    function signed() { return request.auth != null && (key()
+      || (request.auth.token.firebase.sign_in_provider == 'google.com' && request.auth.token.email_verified == true)); }
     function me() { return request.auth.token.email.lower(); }
     // כתובת המנהל הראשי. יש להחליף לפני הפרסום ב-Firebase
     function owner() { return signed() && me() == 'OWNER_EMAIL_HERE'; }
@@ -25,31 +26,41 @@ service cloud.firestore {
     function kin() { return known() && role() == 'kin'; }
     function myv() { return rec().v; }
 
+    // כל רשימה נקראת עם גבול. דף שנשאר פתוח עם גרסה ישנה מבקש בלי גבול, ולכן הוא לא יכול לקרוא את כל העץ שוב ושוב ולגמור את המכסה היומית
+    function few() { return request.query.limit <= 3000; }
+    // טקסט קצר, או שאין שדה כזה
+    function short(d, k, n) { return !(k in d) || (d[k] is string && d[k].size() <= n); }
+
     // העץ עצמו: רק מי שקיבל צפייה מלאה רואה, רק מנהל משנה
-    match /people/{id}   { allow read: if full(); allow write: if admin(); }
+    match /people/{id}   { allow get: if full(); allow list: if full() && few(); allow write: if admin(); }
     // עותק מצומצם לצפייה מוגבלת: בלי שנת לידה, אלבומים ותמונות ילדים
-    match /pub/{id}      { allow read: if lim(); allow write: if admin(); }
+    match /pub/{id}      { allow get: if lim(); allow list: if lim() && few(); allow write: if admin(); }
     match /views/{v} {
       allow get: if admin() || (kin() && myv() == v);
-      allow list, write: if admin();
+      allow list: if admin() && few();
+      allow write: if admin();
     }
-    match /openph/{id}   { allow read, write: if admin(); }
-    match /settings/{id} { allow read: if member(); allow write: if admin(); }
+    match /openph/{id}   { allow get, write: if admin(); allow list: if admin() && few(); }
+    match /settings/{id} { allow get: if member(); allow write: if admin(); }
 
     match /photos/{id} {
       allow get: if full() || (lim() && exists(/databases/$(db)/documents/openph/$(id)))
         || (kin() && id in get(/databases/$(db)/documents/views/$(myv())).data.ph);
-      allow list, update, delete: if admin();
+      allow list: if admin() && few();
+      allow update, delete: if admin();
       allow create: if full() && request.resource.data.keys().hasOnly(['by', 'at', 'd'])
         && request.resource.data.by == me() && request.resource.data.d is string && request.resource.data.d.size() < 1000000;
     }
 
     // סיפורים והקלטות: כל בן משפחה שולח, המנהל מאשר, ומי שיש לו צפייה מלאה רואה
     match /stories/{id} {
-      allow read: if admin() || (member() && resource.data.by == me()) || (full() && resource.data.status == 'ok');
+      function sees() { return admin() || (member() && resource.data.by == me()) || (full() && resource.data.status == 'ok'); }
+      allow get: if sees();
+      allow list: if few() && sees();
       allow create: if member() && request.resource.data.keys().hasOnly(['pid', 'by', 'byName', 'at', 'text', 'status', 'a', 'dur'])
         && request.resource.data.by == me() && (request.resource.data.status == 'pending' || admin())
-        && request.resource.data.text is string && request.resource.data.text.size() <= 3000;
+        && request.resource.data.text is string && request.resource.data.text.size() <= 3000
+        && short(request.resource.data, 'byName', 120) && short(request.resource.data, 'pid', 64);
       allow update: if admin();
       allow delete: if admin() || (member() && resource.data.by == me());
     }
@@ -62,29 +73,37 @@ service cloud.firestore {
     }
     // האלבום המשפחתי: עורך שולח, מנהל מאשר
     match /gallery/{id} {
-      allow read: if admin() || (editor() && resource.data.by == me()) || (full() && resource.data.status == 'ok');
+      function sees() { return admin() || (editor() && resource.data.by == me()) || (full() && resource.data.status == 'ok'); }
+      allow get: if sees();
+      allow list: if few() && sees();
       allow create: if admin() || (editor() && request.resource.data.by == me() && request.resource.data.status == 'pending'
         && request.resource.data.keys().hasOnly(['ev', 'd', 't', 'who', 'by', 'byName', 'at', 'status', 'g', 'a', 'th'])
-        && request.resource.data.th is string && request.resource.data.th.size() < 60000);
+        && request.resource.data.th is string && request.resource.data.th.size() < 60000
+        && short(request.resource.data, 'ev', 300) && short(request.resource.data, 'd', 10) && short(request.resource.data, 't', 1000)
+        && short(request.resource.data, 'byName', 120) && short(request.resource.data, 'g', 64) && short(request.resource.data, 'a', 64));
       allow update: if admin();
       allow delete: if admin() || (editor() && resource.data.by == me() && resource.data.status == 'pending');
     }
 
     // בקשות לשינוי: בן המשפחה יוצר ורואה את שלו, רק מנהל מאשר או דוחה
     match /requests/{id} {
-      allow read: if admin() || (known() && resource.data.by == me());
+      function sees() { return admin() || (known() && resource.data.by == me()); }
+      allow get: if sees();
+      allow list: if few() && sees();
       allow create: if member() && request.resource.data.by == me() && request.resource.data.status == 'pending'
-        && request.resource.data.keys().hasOnly(['by', 'byName', 'at', 'label', 'note', 'status', 'changes']);
+        && request.resource.data.keys().hasOnly(['by', 'byName', 'at', 'label', 'note', 'status', 'changes'])
+        && short(request.resource.data, 'byName', 120) && short(request.resource.data, 'label', 500) && short(request.resource.data, 'note', 5000)
+        && (!('changes' in request.resource.data) || request.resource.data.changes is map);
       allow update: if admin();
       allow delete: if admin() || (known() && resource.data.by == me() && resource.data.status == 'pending');
     }
-    match /log/{id} { allow read, create: if admin(); }
+    match /log/{id} { allow get, create: if admin(); allow list: if admin() && few(); }
 
     // קישור הזמנה: מי שמחזיק בקוד מצטרף בהרשאה שהמנהל קבע. בלי תפקיד מנהל, בלי שימוש חוזר, ורק עד התאריך והמספר שנקבעו
     function joins(d) {
       let inv = /databases/$(db)/documents/invites/$(d.inv);
       let use = /databases/$(db)/documents/invites/$(d.inv)/uses/$(me());
-      return d.keys().hasOnly(['role', 'name', 'at', 'inv', 'pid', 'easy', 'v']) && d.name is string && d.name.size() < 80
+      return d.keys().hasOnly(['role', 'name', 'at', 'inv', 'pid', 'easy', 'v']) && d.name is string && d.name.size() < 80 && short(d, 'pid', 64)
         && d.role in ['viewer', 'full', 'editor', 'kin'] && get(inv).data.role == d.role
         && (d.role != 'kin' || (d.v == get(inv).data.v && d.pid == get(inv).data.pid))
         && get(inv).data.exp > request.time.toMillis() && get(inv).data.n < get(inv).data.max
@@ -92,7 +111,8 @@ service cloud.firestore {
     }
     match /invites/{code} {
       allow get: if signed();
-      allow list, create, delete: if admin();
+      allow list: if admin() && few();
+      allow create, delete: if admin();
       allow update: if admin() || (signed() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['n'])
         && request.resource.data.n == resource.data.n + 1 && request.resource.data.n <= resource.data.max
         && !exists(/databases/$(db)/documents/members/$(me()))
@@ -100,36 +120,45 @@ service cloud.firestore {
       match /uses/{email} {
         allow create: if signed() && me() == email && request.resource.data.keys().hasOnly(['at'])
           && getAfter(/databases/$(db)/documents/members/$(me())).data.inv == code;
-        allow read, delete: if admin();
+        allow get, delete: if admin();
+        allow list: if admin() && few();
       }
     }
 
     match /members/{email} {
       allow get: if admin() || (signed() && me() == email);
       allow create: if admin() || (signed() && me() == email && joins(request.resource.data));
-      allow list, update, delete: if admin();
+      allow list: if admin() && few();
+      allow update, delete: if admin();
     }
     // בקשת הצטרפות: בחשבון Google, או בלי חשבון למי שמחזיק בקישור לקבוצה שעוד בתוקף
     function group(g) { return get(/databases/$(db)/documents/invites/$(g)).data.role == 'group'
       && get(/databases/$(db)/documents/invites/$(g)).data.exp > request.time.toMillis(); }
     match /joins/{email} {
       allow get: if admin() || (signed() && me() == email);
-      allow list, delete: if admin();
+      allow list: if admin() && few();
+      allow delete: if admin();
       allow create, update: if signed() && me() == email && request.resource.data.keys().hasOnly(['name', 'at', 'g', 'k'])
-        && request.resource.data.name is string && request.resource.data.name.size() < 80
+        && request.resource.data.name is string && request.resource.data.name.size() < 80 && request.resource.data.at is int
+        && short(request.resource.data, 'g', 64) && short(request.resource.data, 'k', 80)
         && (!key() || (group(request.resource.data.g) && request.resource.data.k is string && request.resource.data.k.size() < 80));
     }
     // הקישורים האישיים, כדי שהמנהל יוכל לשלוח שוב, להחליף או לבטל
-    match /keys/{email} { allow read, write: if admin(); }
+    match /keys/{email} { allow get, write: if admin(); allow list: if admin() && few(); }
     // מתי כל אחד נכנס לאחרונה ומאיזה מכשיר. כל אחד כותב רק על עצמו, ורק המנהל רואה.
     // מכשיר שעוד לא אושר כותב כאן שורה אחת, שלו, ומחכה
     match /seen/{email} {
       function mine() { return listed() && me() == email && request.resource.data.keys().hasOnly(['at', 'd'])
         && request.resource.data.at is int && request.resource.data.d is map && request.resource.data.d.size() <= 40; }
-      allow read, delete: if admin();
-      allow create: if admin() || (mine() && (known() || (request.resource.data.at == 0 && request.resource.data.d.size() == 1)));
-      allow update: if admin() || (mine() && (known() || (request.resource.data.at == resource.data.at
-        && request.resource.data.d.diff(resource.data.d).affectedKeys().size() <= 1)));
+      // השורה של המכשיר הזה בלבד: הכניסה שלו, ומילים קצרות
+      function line(v) { return v is map && v.keys().hasOnly(['t', 's', 'n', 'w', 'o']) && v.s == request.auth.token.auth_time
+        && v.t is int && v.w is int && short(v, 'n', 80) && short(v, 'o', 80); }
+      function lines(l) { return l.size() == 0 || (l.size() == 1 && line(l[0])); }
+      allow get, delete: if admin();
+      allow list: if admin() && few();
+      allow create: if admin() || (mine() && lines(request.resource.data.d.values()) && (known() || request.resource.data.at == 0));
+      allow update: if admin() || (mine() && lines(request.resource.data.d.values().removeAll(resource.data.d.values()))
+        && (known() || (request.resource.data.at == resource.data.at && request.resource.data.d.diff(resource.data.d).affectedKeys().size() <= 1)));
     }
   }
 }
