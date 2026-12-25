@@ -45,9 +45,9 @@ async function boot() {
   let full = 0, live = 0, jobs = 0, lastJob = 0, line1 = false, outT = 0;
   /* the library tells only the console that the quota is used up */
   const ce = console.error;
-  console.error = (...a) => { if (a.some(x => /resource-exhausted/.test(x))) { const n = !STORE.stuck(); full = Date.now(); if (n && line1) tell(); } ce.apply(console, a); };
+  console.error = (...a) => { if (a.some(x => /resource-exhausted/.test(x))) { const n = !STORE.stuck(); full = STORE.reset(); if (n && line1) tell(); } ce.apply(console, a); };
   /* why nothing goes out just now: 'net' no connection, 'quota' the free quota of the day is used up */
-  STORE.stuck = () => navigator.onLine === false ? 'net' : Date.now() - full < 15e4 ? 'quota' : '';
+  STORE.stuck = () => navigator.onLine === false ? 'net' : Date.now() < full ? 'quota' : '';
   /* the free quota starts over at midnight in California */
   STORE.reset = () => {
     const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hourCycle: 'h23', hour: 'numeric', minute: 'numeric' }).formatToParts(new Date()).map(x => [x.type, +x.value]));
@@ -80,7 +80,7 @@ async function boot() {
   STORE.waits = async () => Math.max(await kept(), live, 0);
   const send = async (p, quiet) => {
     let late = false; jobs++; lastJob = Date.now(); if (!quiet) live++;
-    const done = p.then(() => 'sent', e => { if (!late) throw e; console.error(e); if (!bye) STORE.onLost?.(e); return 'lost'; }).finally(() => { if (!quiet) live--; if (line1) tell(); });
+    const done = p.then(() => { full = 0; return 'sent'; }, e => { if (!late) throw e; console.error(e); if (!bye) STORE.onLost?.(e); return 'lost'; }).finally(() => { if (!quiet) live--; if (line1) tell(); });
     try {
       const r = await Promise.race([done, nap(STORE.stuck() ? 300 : 3000).then(() => 'kept')]);
       if (r === 'kept') { late = true; done.catch(() => {}); if (!quiet) tell(); }
