@@ -69,6 +69,7 @@ nav .dot{position:absolute;top:4px;left:calc(50% - 18px);width:10px;height:10px;
 <div id="gate"><div class="bx" id="gx" role="status"><h2>אילן יוחסין</h2><p>טוען…</p></div></div>
 <header><h1 id="title">אילן יוחסין</h1><nav class="nv" aria-label="ראשי"></nav></header>
 <div id="upb" hidden><span>יש גרסה חדשה של האתר</span><button class="btn" id="upg">טעינה</button></div>
+<div id="oub" role="status" hidden><span id="oun"></span><button class="lnk" id="ouq">פרטים</button></div>
 <div id="asb" hidden><span id="asn"></span><button class="btn" id="ase">סיום</button></div>
 <main>
 <style>
@@ -439,6 +440,9 @@ a.btn{text-decoration:none}a.btn:not(.main){color:var(--ink)}
 /* the people of the site: the name is whole on a phone */
 @media(max-width:699px){.mbx .two.wi,.rq[data-jn] .two.wi{grid-template-columns:1fr;gap:10px}}
 .tl .e1{position:relative}.tl .e1::before{content:"";position:absolute;inset:-13px -7px}
+/* changes that wait on this device */
+#oub{display:flex;align-items:center;justify-content:center;gap:6px 14px;background:var(--tint);color:var(--ink);border-bottom:1px solid var(--line);padding:6px 14px;flex:none;font-size:15px;line-height:1.35}
+#oub span{min-width:0}#oub .lnk{flex:none;min-height:36px}
 </style>
 <dialog id="dlg" aria-label="פרטים"></dialog>
 <dialog id="ask" aria-label="שליחה לאישור"></dialog>
@@ -462,7 +466,7 @@ window.SpeechSynthesisUtterance=class{constructor(t){this.text=t}};
 Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{getVoices:()=>V,cancel(){q=[];A.quiet()},speak(u){q.push(u);if(q.length===1)next()}}});
 })();
 </script>
-<script type="module" src="js/store.js?v=12"></script>
+<script type="module" src="js/store.js?v=13"></script>
 <script>
 {
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -1476,7 +1480,7 @@ const flip=d=>Object.fromEntries(Object.entries(d).map(([i,x])=>[i,{op:{new:'del
 const clash=d=>Object.entries(d).flatMap(([i,x])=>x.op==='new'?(P[i]?[[i,'']]:[]):!P[i]?[[i,'']]:Object.keys(x.f).filter(k=>!same(P[i][k],x.f[k].a)).map(k=>[i,k]));
 async function put(d,label,extra=[],by){const c=apply(d);d=diff(c);/* log what really stood here before */const ks=Object.keys(c);if(ks.length>300)throw he('יותר מדי שינויים בפעולה אחת.');
   const nn=ks.flatMap(i=>!c[i]?[]:!P[i]?[{i,k:'new',at:Date.now()}]:c[i].asset&&c[i].asset!==P[i].asset&&!(c[i].oa&&[P[i].oa,P[i].asset].includes(c[i].oa))&&P[i].oa!==c[i].asset?[{i,k:'pic',at:Date.now()}]:[]);if(nn.length&&nn.length<=8)extra=[...extra,['settings/main',{news:[...nn,...arr(settings.news)].slice(0,12)},'merge']];
-  const big=JSON.stringify(d).length>600000||ks.length>150;await STORE.batch([...ks.map(i=>['people/'+i,c[i]]),['log/'+STORE.newId(),{at:Date.now(),by:me.email,byName:me.name,label,...(by?{from:by}:{}),...(big?{}:{changes:d})}],...extra]);
+  const big=JSON.stringify(d).length>600000||ks.length>150;await STORE.batch([...ks.flatMap(i=>!c[i]||!P[i]||!STORE.fields?[['people/'+i,c[i]]]:d[i]?[['people/'+i,Object.fromEntries(Object.entries(d[i].f).map(([k,v])=>[k,v.b??null])),'fields']]:[]),['log/'+STORE.newId(),{at:Date.now(),by:me.email,byName:me.name,label,...(by?{from:by}:{}),...(big?{}:{changes:d})}],...extra]);
   for(const i in c)c[i]?P[i]=c[i]:delete P[i];AC=new Map();rcA(ks.filter(i=>c[i]));return d}
 async function commit(c,msg,noUndo,direct,quiet){if(!STORE.batch)throw he('אין כרגע חיבור לשמירה.');const d=diff(c);if(!Object.keys(d).length)return;const nb=noUndo||quiet?[]:newBad(c);if(nb.length&&!await badW(nb,moreT(c)))throw he('לא נשמר. אפשר לתקן את התאריך או את הקשר, ולנסות שוב.');
   if(role!=='admin'){if(direct){if(JSON.stringify(d).length>700000)throw he('השינוי גדול מדי.');await STORE.batch([['requests/'+STORE.newId(),{by:me.email,byName:me.name,at:Date.now(),label:msg,note:'',status:'pending',changes:d}]]);return}await askSend(d,msg);rcA(Object.keys(d).filter(i=>P[i]));toast('הבקשה נשלחה לאישור המנהל');return}
@@ -2253,7 +2257,7 @@ function reqs(){const ad=role==='admin',by=Object.entries(RQ).sort((a,b)=>b[1].a
   o.querySelectorAll('[data-u]').forEach(b=>b.onclick=async()=>{const d=flip(LG[b.dataset.u].changes);if(clash(d).length&&!b.dataset.s){b.dataset.s=1;b.textContent='הפרטים השתנו מאז. לבטל בכל זאת?';return}b.disabled=true;try{undo=await put(d,'ביטול: '+LG[b.dataset.u].label);render();toast('השינוי בוטל',true)}catch{b.disabled=false;toast('הביטול נכשל')}})}
 $('#rqs').onclick=e=>{const b=e.target.closest('button');if(b)openT(b.dataset.t)};
 const count=()=>{rqN=role==='admin'?Object.keys(RQ).length+Object.keys(JN).filter(m=>!MB[m]).length+nPend()+dvW().length:0;drawNav();if(view==='hi'&&loaded)hiView();if(view==='req')reqs()};
-$('#out').onclick=e=>{const b=e.target;if(role!=='admin'&&!b.dataset.s){b.dataset.s=1;b.textContent=me?.key?'כדי לחזור יידרשו הקישור האישי ואישור של המנהל. לצאת?':'כדי לחזור יידרש אישור של המנהל. לצאת?';setTimeout(()=>{delete b.dataset.s;b.textContent='יציאה'},6e3);return}try{localStorage.removeItem(rcK())}catch{}STORE.signOut()};$('#myk').onclick=()=>myLink();$('#insb').onclick=()=>install();$('#upg').onclick=()=>upGo(upV);
+$('#out').onclick=e=>{const b=e.target;if((role!=='admin'||outS.n)&&!b.dataset.s){b.dataset.s=1;b.textContent=outS.n?`${outN(outS.n)} עוד לא ${outS.n===1?'נשלח, ויציאה תמחק אותו':'נשלחו, ויציאה תמחק אותם'}. לצאת?`:me?.key?'כדי לחזור יידרשו הקישור האישי ואישור של המנהל. לצאת?':'כדי לחזור יידרש אישור של המנהל. לצאת?';setTimeout(()=>{delete b.dataset.s;b.textContent='יציאה'},6e3);return}try{localStorage.removeItem(rcK())}catch{}STORE.signOut()};$('#myk').onclick=()=>myLink();$('#insb').onclick=()=>install();$('#upg').onclick=()=>upGo(upV);
 /* sign-in screen */
 function gate(u){if(u.state==='out')window.ILAN?.reminders('{"on":false}');const g=$('#gate'),x=$('#gx'),t=(h,p,b='')=>{x.innerHTML=`<h2>${h}</h2><p>${p}</p>${b}`};g.hidden=u.state==='in'&&!!RL[u.role];if(g.hidden)return;
   const own=!!u.me?.key,ex=own?'<button class="btn" id="gq">ביטול ויציאה</button>':`<p class="soft">${esc(u.me?.email||'')}</p><button class="btn" id="gq">כניסה עם חשבון אחר</button>`,err='<p id="ge" role="alert" class="soft"></p>',
@@ -2268,7 +2272,7 @@ function gate(u){if(u.state==='out')window.ILAN?.reminders('{"on":false}');const
   else if(u.state==='out')t('אילן יוחסין',u.kerr?KT[u.kerr]||KT.bad:u.inv?'הוזמנתם לעץ של המשפחה. נכנסים עם חשבון Google, והמנהל מאשר.':u.upd?'כדי לראות את רשימת האנשים החדשים ולהוסיף אותם, נכנסים עם חשבון Google של המנהל.':'העץ פתוח רק לבני המשפחה.',`<button class="btn main" id="gi">כניסה עם Google</button><button class="btn" id="zl">יש לי קישור אישי</button>${paste}${err}`);
   else if(u.state==='join')t('ברוכים הבאים',(u.bad?'הקישור כבר נוצל או שפג תוקפו. ':'')+'כדי לראות את העץ צריך אישור של המנהל.',`<label class="fl" style="text-align:start">השם המלא שלי<input id="gn" maxlength="40" value="${esc(u.me.name)}"></label>${pr}<button class="btn main" id="gj">בקשת הצטרפות</button>${err}`+ex);
   else t('הבקשה נשלחה','העץ ייפתח כאן מיד כשהמנהל יאשר. אפשר לסגור ולחזור לאתר אחר כך.',(own?`<p>המספר שלכם: <b style="font-size:26px">${cod(u.me.email)}</b></p><p class="soft">אם המנהל שואל, אומרים לו את המספר. כך הוא יודע שהבקשה באמת שלכם.</p>`:'')+ex);
-  const on=(id,f)=>{const b=document.getElementById(id);if(b)b.onclick=()=>f(b)};on('gr',()=>location.reload());on('gq',()=>STORE.signOut());on('zs',b=>{b.disabled=true;STORE.swap(true)});on('zn',()=>STORE.swap(false));if(u.state==='dev')dvGon(on);
+  const on=(id,f)=>{const b=document.getElementById(id);if(b)b.onclick=()=>f(b)};on('gr',()=>location.reload());on('gq',()=>STORE.signOut());on('zs',async b=>{b.disabled=true;const n=b.dataset.s?0:await STORE.waits?.()||0;if(!n)return STORE.swap(true);b.disabled=false;b.dataset.s=1;b.textContent=`${outN(n)} עוד לא ${n===1?'נשלח ויימחק':'נשלחו ויימחקו'}. להמשיך?`});on('zn',()=>STORE.swap(false));if(u.state==='dev')dvGon(on);
   on('zl',b=>{b.hidden=true;$('#zp').hidden=false;$('#zt').focus()});on('zc',async()=>{try{$('#zt').value=window.ILAN?ILAN.clip():await navigator.clipboard.readText()}catch{$('#zt').focus();$('#ge').textContent='לוחצים לחיצה ארוכה על השדה ובוחרים ״הדבקה״.'}});
   on('zk',b=>{b.disabled=true;$('#ge').textContent='';STORE.useLink($('#zt').value).catch(e=>{b.disabled=false;say1(e?.code==='link'?'link':STORE.why(e))})});
   on('zg',b=>{const n=fn();if(n.length<2)return $('#gn').focus();b.disabled=true;b.textContent='שולח…';STORE.joinGroup(n).catch(e=>{if(!b.isConnected)return;b.disabled=false;b.textContent='בקשת הצטרפות';say1(STORE.why(e))})});
@@ -2277,13 +2281,21 @@ function gate(u){if(u.state==='out')window.ILAN?.reminders('{"on":false}');const
 /* Limited viewers never receive the full records. The manager's app keeps a reduced copy in "pub",
    and lists in "openph" the portraits they may load. firestore.rules enforces both. */
 let PB={},OP={},syT=0,syB=false;const SY={};
+/* the number of this version. A page that stayed open with an older version prepares nothing for others: it once kept writing over the newer one */
+const BN=23,oldV=()=>+settings.bn>BN;
+/* and no page corrects the same thing more than four times in ten minutes */
+const wrT=new Map(),wrF=w=>{const t=Date.now(),o=w.filter(([p,d])=>{const k=p+'|'+(d?d.d??JSON.stringify(srt({...d,at:0})):''),l=(wrT.get(k)||[]).filter(x=>t-x<6e5);if(l.length>3)return false;wrT.set(k,[...l,t]);return true});if(o.length<w.length)setTimeout(()=>{sync();syncV()},6e5);return o};
+/* the reduced copy is only for the old "limited" permission. While nobody has it, it is not read and not written */
+let pubO=false;const pubN=()=>Object.values(MB).some(x=>x.role==='viewer')||Object.values(IV).some(x=>x.role==='viewer'&&x.exp>Date.now()&&x.n<x.max);
+function pubW(){if(pubO||role!=='admin'||!pubN())return;pubO=true;STORE.watch('pub',(v,c)=>{PB=v;if(!c){SY.b=true;sync()}},()=>{});STORE.watch('openph',(v,c)=>{OP=v;if(!c){SY.o=true;sync()}},()=>{})}
+function verW(){if(!isAd()||asP||!SY.s||+settings.bn>=BN||SY.n1||STORE.stuck?.())return;SY.n1=true;settings={...settings,bn:BN};STORE.batch([['settings/main',{bn:BN},'merge']],1).catch(()=>{})}
 const minor=i=>{const p=P[i];if(p.hp)return p.hp==='y';if(p.dead)return false;if(okD(p.b))return age(p)<18;if(yG1(p.byr))return new Date().getFullYear()-yG1(p.byr)<20;if(sp(p).length||kids(i).length)return false;return isKid(p)||par(p).some(j=>okD(P[j].b)&&+P[j].b.slice(0,4)>=new Date().getFullYear()-63)};
 const pubOf=i=>{const p=P[i],n={...p};if(!p.dead){const h=hd(p,'b');delete n.b;delete n.beve;delete n.bhy;delete n.byr;if(h){n.bhd=h.d;n.bhm=h.m}if(okD(p.b))n.md=p.b.slice(5)}
   for(const k of['wd','we','al','cv','hp','tel','city','orig','oa','oar'])delete n[k];if(isKid(p))n.kid=true;if(minor(i))for(const k of['asset','rnd','px','py','pz','pe'])delete n[k];return Object.fromEntries(Object.entries(n).filter(x=>nv(x[1])!==null))};
-function sync(){if(role!=='admin'||!SY.p||!SY.b||!SY.o)return;clearTimeout(syT);syT=setTimeout(async()=>{if(syB)return sync();const w=[],op=new Set();
+function sync(){if(role!=='admin'||!SY.p||!SY.b||!SY.o||!SY.s||oldV())return;clearTimeout(syT);syT=setTimeout(async()=>{if(syB)return sync();if(STORE.stuck?.())return void(syT=setTimeout(sync,2e5));let w=[];const op=new Set();
   for(const i in P){const n=pubOf(i);if(n.asset)op.add(n.asset);if(!same(n,PB[i]))w.push(['pub/'+i,n])}for(const i in PB)if(!P[i])w.push(['pub/'+i,null]);
   for(const a in OP)if(!op.has(a))w.unshift(['openph/'+a,null]);for(const a of op)if(!OP[a])w.push(['openph/'+a,{at:Date.now()}]);
-  if(!w.length)return;syB=true;try{for(let k=0;k<w.length;k+=400)await STORE.batch(w.slice(k,k+400))}catch(e){console.error(e);if(!SY.w){SY.w=1;toast('עדכון התצוגה המוגבלת נכשל. כדאי לרענן את הדף.')}}syB=false},700)}
+  w=wrF(w);if(!w.length)return;syB=true;try{for(let k=0;k<w.length;k+=400)await STORE.batch(w.slice(k,k+400),1)}catch(e){console.error(e);if(!SY.w){SY.w=1;toast('עדכון התצוגה המוגבלת נכשל. כדאי לרענן את הדף.')}}syB=false},700)}
 /* ---------- who sees what, by closeness ----------
    The manager's app prepares one "view" for every person whose permission is by closeness. That person's device
    receives only the view, never the full tree. firestore.rules allows a member to read just the view named in the member record. */
@@ -2303,12 +2315,12 @@ const viewDoc=(pid,less)=>{const v=viewOf(pid,less);return{d:JSON.stringify(v.P)
 let NOV=false;const NOVT='הרשאה ״לפי קרבה״ עדיין לא פעילה, כי כללי האבטחה ב-Firebase מחכים לעדכון.';
 let VW={},svT=0,svB=false;const lvOf=m=>m.lvl??IV[m.inv]?.lvl??'';
 /* the views follow every change in the tree, in the rules and in the members */
-function syncV(){if(role!=='admin'||asP||!SY.p||!SY.v||!SY.m||!SY.i||!SY.s)return;clearTimeout(svT);svT=setTimeout(async()=>{if(svB||asP)return syncV();const want=new Map(),w=[];
+function syncV(){if(role!=='admin'||asP||!SY.p||!SY.v||!SY.m||!SY.i||!SY.s||oldV())return;clearTimeout(svT);svT=setTimeout(async()=>{if(svB||asP)return syncV();if(STORE.stuck?.())return void(svT=setTimeout(syncV,2e5));const want=new Map();let w=[];
   for(const[m,x]of Object.entries(MB))if(x.role==='kin'&&x.v){if(P[x.pid])want.set(x.v,[x.pid,lvOf(x)==='less']);if(x.lvl===undefined&&IV[x.inv]?.lvl)w.push(['members/'+m,{lvl:IV[x.inv].lvl},'merge'])}
   for(const x of Object.values(IV))if(x.role==='kin'&&x.v&&P[x.pid]&&x.exp>Date.now()&&x.n<x.max&&!want.has(x.v))want.set(x.v,[x.pid,x.lvl==='less']);
   for(const[v,[pid,less]]of want){const d=viewDoc(pid,less),o=VW[v];if(!o||o.d!==d.d||o.ph?.join()!==d.ph.join())w.push(['views/'+v,d])}
   for(const v in VW)if(!want.has(v)&&Date.now()-VW[v].at>36e5)w.push(['views/'+v,null]);
-  if(!w.length)return;svB=true;try{for(const x of w)await STORE.batch([x])}catch(e){console.error(e);if(!SY.x){SY.x=1;toast('עדכון ההרשאות לפי קרבה נכשל. כדאי לרענן את הדף.')}}svB=false},900)}
+  w=wrF(w);if(!w.length)return;svB=true;try{for(const x of w)await STORE.batch([x],1)}catch(e){console.error(e);if(!SY.x){SY.x=1;toast('עדכון ההרשאות לפי קרבה נכשל. כדאי לרענן את הדף.')}}svB=false},900)}
 
 /* the manager can see the site as somebody else. Nothing can be saved in this state */
 let asP='',RV=null;
@@ -2404,7 +2416,8 @@ const myLink=()=>{const k=STORE.myKey?.();if(k)msgBox('הקישור האישי �
    seen/<address>.d holds a line for each device: t last visit, s the time of its entry, n what it is, w it waits, o the name of somebody who opened a link that is not his.
    The answers are in members/<address>: l approved entries, x refused ones, and c: whatever began before it is approved. firestore.rules reads l and c */
 const dvNum=(m,s)=>cod(m+' '+s);
-const dvL=m=>Object.entries(SN[m]?.d||{}).map(([k,v])=>typeof v==='number'?{k,t:v}:{k,...v}).sort((a,b)=>b.t-a.t);
+/* a device that waits writes this line by itself, so nothing in it is trusted: numbers stay numbers, and the rest is short plain text */
+const dvL=m=>Object.entries(SN[m]?.d||{}).filter(([k])=>/^[\w-]{1,24}$/.test(k)).map(([k,v])=>typeof v==='number'?{k,t:v}:{k,t:+v?.t||0,s:Number.isInteger(v?.s)?v.s:0,n:String(v?.n||'').slice(0,60),w:v?.w?1:0,o:String(v?.o||'').slice(0,60)}).sort((a,b)=>b.t-a.t);
 const dvOk=(m,s)=>{const x=MB[m];return!!x&&(s<(x.c??STORE.cut)||arr(x.l).includes(s))},dvNo=(m,s)=>arr(MB[m]?.x).includes(s);
 const dvW=()=>Object.keys(SN).flatMap(m=>MB[m]?dvL(m).filter(d=>d.w&&d.s&&!dvOk(m,d.s)&&!dvNo(m,d.s)).map(d=>({m,...d})):[]).sort((a,b)=>a.t-b.t);
 const dvP=m=>P[MB[m]?.pid]?MB[m].pid:'',dvB=m=>dvP(m)?big(P[dvP(m)]):MB[m]?.name||m,dvC=m=>dvP(m)?cb(dvP(m)):dvB(m);
@@ -2424,7 +2437,7 @@ function dvNoW(m){if(!KS[m])return;const nm=esc(dvB(m)),i=dvP(m);draft={t:'no'};
 /* everybody who waits, in one window. It follows the list by itself */
 function dvWin(){const l=dvW(),j=Object.keys(JN).filter(m=>!MB[m]).length,st=D.open&&draft?.t==='dv'?D.scrollTop:0;show(head('אישור כניסה',l.length>1?l.length+' מחכים':'מכשירים חדשים')+`<div class="db dvw">${l.map(dvCard).join('')||'<p style="margin:0">אין מכשיר שמחכה לאישור.</p>'}${j?`<button class="lnk" id="dvj">${j===1?'אדם אחד מבקש להצטרף':j+' אנשים מבקשים להצטרף'} ›</button>`:''}</div>`);draft={t:'dv'};D.scrollTop=st;dvOn(D);if($('#dvj'))$('#dvj').onclick=()=>{close();setView('req');openT('m')}}
 /* a list of lines that grew too long would refuse a new device, so only the last ones are kept */
-const dvX={};function dvTrim(){if(role!=='admin'||asP)return;for(const m in SN){const l=dvL(m);if(l.length<26||dvX[m])continue;dvX[m]=1;const d=Object.fromEntries(l.slice(0,14).map(({k,...v})=>[k,v]));STORE.batch([['seen/'+m,{at:SN[m].at||0,d}]]).catch(()=>STORE.batch([['seen/'+m,null]])).catch(()=>{})}}
+const dvX={};function dvTrim(){if(role!=='admin'||asP)return;for(const m in SN){const l=dvL(m);if(l.length<26||dvX[m])continue;dvX[m]=1;const d=Object.fromEntries(l.slice(0,14).map(({k,...v})=>[k,v]));STORE.batch([['seen/'+m,{at:SN[m].at||0,d}]],1).catch(()=>STORE.batch([['seen/'+m,null]])).catch(()=>{})}}
 /* opens by itself when somebody starts to wait while the manager is here. What waited before he came is shown on the first page */
 let dvS=null;
 function dvPop(){if(role!=='admin'||asP||!loaded||!SY.m||!SY.n)return;const l=dvW(),id=d=>d.m+d.s,go=location.hash==='#ok',nw=dvS?l.filter(d=>!dvS.has(id(d))):[];if(go)history.replaceState(null,'',location.pathname);dvS=new Set([...(dvS||[]),...l.map(id)]);
@@ -2458,22 +2471,37 @@ async function install(){if(ipE){const e=ipE;ipE=null;e.prompt();try{await e.use
   show(head('התקנה כאפליקציה','סמל במסך הבית, בלי חנות אפליקציות')+`<div class="db"><ol class="stp">${st.map(x=>`<li>${x}</li>`).join('')}</ol><p class="soft" style="margin:0">האפליקציה מתעדכנת לבד. אין צורך להוריד גרסאות חדשות.</p></div>`);
   const b=$('#ick');if(b)b.onclick=async()=>{try{await navigator.clipboard.writeText(kUrl(k));b.textContent='הועתק'}catch{myLink()}}}
 const noIns=()=>{try{return localStorage.getItem('noins')==='1'}catch{return true}},insCard=()=>isApp()||noIns()||!ipE&&!isIOS?'':'<div class="cardb"><h3>להתקין כאפליקציה?</h3><p class="soft">סמל במסך הבית, ונכנסים בלחיצה אחת.'+(isIOS?' באייפון זה גם שומר אתכם בפנים: Safari שוכח אתר שלא נפתח שבוע, ואז צריך שוב אישור של המנהל.':'')+'</p><div class="row"><button class="btn main" data-ins>התקנה</button><button class="btn" data-nins>לא עכשיו</button></div></div>';
-const VER='a617fc391379',UPK='upv',upW=()=>Math.floor(Date.now()/9e5);let upT=0,upV='';
+const VER='4bcceffc6611',UPK='upv',upW=()=>Math.floor(Date.now()/9e5);let upT=0,upV='';
 const upGo=v=>{try{sessionStorage.setItem(UPK,v+'@'+upW())}catch{}location.reload()};
 /* coming back to the app loads the new version at once, unless something is open; otherwise a line with a button appears */
-async function upCheck(back){if(document.hidden||Date.now()-upT<3e4)return;upT=Date.now();let v='',l='';try{v=(await(await fetch('version.json',{cache:'no-store'})).json()).v}catch{return}if(typeof v!=='string'||!v||v===VER)return;
+async function upCheck(back,now){if(document.hidden||!now&&Date.now()-upT<3e4)return;upT=Date.now();let v='',l='';try{v=(await(await fetch('version.json',{cache:'no-store'})).json()).v}catch{return}if(typeof v!=='string'||!v||v===VER)return;
   try{l=sessionStorage.getItem(UPK)||''}catch{}if(l===v+'@'+upW())return;if(back&&!D.open&&!$('#pe')?.open&&!draft&&!asP&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||''))return upGo(v);upV=v;$('#upb').hidden=false}
 insUp();document.addEventListener('visibilitychange',()=>upCheck(true));setInterval(()=>upCheck(false),12e5);setTimeout(()=>upCheck(false),15e3);
+
+/* ---------- changes that wait on this device ----------
+   With no connection, or after the free daily quota is used up, everything can still be added and changed: it is kept here and goes out by itself */
+let outS={n:0,why:'',loop:false};
+const rstT=()=>new Date(STORE.reset?.()||Date.now()).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}),outN=n=>n===1?'שינוי אחד':n+' שינויים';
+function outL(o){const was=outS.n;outS=o;const n=o.n,one=n===1;$('#oub').hidden=!n&&!o.loop;$('#oun').textContent=!n?'החיבור לשרת נקטע שוב ושוב, ובינתיים מוצגים הנתונים ששמורים כאן':
+    o.why==='quota'?`${outN(n)} ${one?'שמור כאן ויישלח':'שמורים כאן ויישלחו'} לבד אחרי ${rstT()}`:o.why==='net'?`${outN(n)} ${one?'שמור כאן ויישלח':'שמורים כאן ויישלחו'} לבד כשיהיה אינטרנט`:`${outN(n)} בדרך לשרת…`;
+  if(was&&!n){toast(role==='admin'?(was===1?'השינוי נשלח, ועכשיו כולם רואים אותו.':'כל השינויים נשלחו, ועכשיו כולם רואים אותם.'):(was===1?'השינוי נשלח.':'כל השינויים נשלחו.'));sync();syncV()}}
+const outW=()=>{const n=outS.n,t=rstT();draft=null;show(head(n?'שינויים שמחכים לשליחה':'החיבור לשרת','')+`<div class="db">${!n?'<p style="margin:0">כל חיבור מחדש קורא את כל העץ, ולכן האתר מחכה קצת לפני שהוא מנסה שוב. אפשר להמשיך כרגיל עם מה ששמור כאן.</p>':
+  `<p style="margin:0">${outS.why==='quota'?`לאתר יש מכסה חינמית של שמירות ביום, והיום היא נגמרה. היא מתחדשת בשעה ${t}.`:outS.why==='net'?'אין כרגע חיבור לאינטרנט.':'השרת עוד לא אישר את השמירה.'} אפשר להמשיך להוסיף ולערוך כרגיל, והכול נשמר במכשיר הזה.</p>
+  <ul class="il"><li><b>איך זה נשלח?</b>לבד. צריך רק שהאתר יהיה פתוח כאן${outS.why==='quota'?' אחרי '+t:''}, במכשיר הזה ובדפדפן הזה.</li><li><b>מי רואה בינתיים?</b>רק המכשיר הזה. שאר המשפחה תראה אחרי השליחה.</li><li><b>מה לא לעשות?</b>${outS.vol?'לא לסגור את הדף, כי הדפדפן הזה לא שומר נתונים. ':''}לא ללחוץ ״יציאה״ ולא למחוק את נתוני הדפדפן לפני שהכול נשלח.</li></ul>`}
+  <div class="row">${outS.loop?'<button class="btn main" id="oua">חיבור עכשיו</button>':''}<button class="btn" id="ouc">סגירה</button></div></div>`);$('#ouc').onclick=close;const a=$('#oua');if(a)a.onclick=()=>{STORE.again();close()}};
+$('#ouq').onclick=outW;addEventListener('beforeunload',e=>{if(outS.vol&&outS.n)e.preventDefault()});
 
 let began=false,kinV='';
 function enter(u){gate(u);if(u.state!=='in'||began)return;began=true;const m0=u.m||{};kinV=u.role==='kin'?m0.v||'-':'';role=kinV?'viewer':u.role;me=u.me;if(typeof m0.pid==='string')try{const k='mp:'+me.email;if((localStorage.getItem(k)||'')!==m0.pid){m0.pid?localStorage.setItem(myKey(),m0.pid):localStorage.removeItem(myKey());localStorage.setItem(k,m0.pid)}}catch{}canEdit=role==='admin'||role==='editor';try{const z=localStorage.getItem(eKey());easy=z===null?!!m0.easy:z==='1'}catch{easy=!!m0.easy}document.body.classList.toggle('easy',easy);assets=canEdit?{upload:PUT}:null;dl={save:1};$('#myk').hidden=!STORE.myKey?.();$('#who').textContent=`${me.name} (${RL[u.role]})`+(kinV?'. כל אחד רואה כאן לפי הקרבה המשפחתית שלו.':role==='viewer'?'. חלק מהפרטים מוצגים רק למי שקיבל צפייה מלאה.':'')+(u.role==='admin'?'':' המנהל רואה מתי נכנסתם לאחרונה ומאיזה מכשיר.');drawNav();
   const timer=setTimeout(()=>{if(!loaded)say('עדיין אין חיבור לנתונים. ממשיך לנסות…')},10000);
-  STORE.watch('settings/main',(d,cached)=>{if(!cached){SY.s=true;syncV()}if(!d)return;settings=d;psOn();bkCheck();if(typeof d.title==='string'&&d.title){$('#title').textContent=d.title;document.title=d.title}if(d.houses&&typeof d.houses==='object'){HM=Object.fromEntries(Object.entries(d.houses).filter(x=>Number.isInteger(x[1])&&x[1]>=0))}const was=focus===root||!root;if(d.root&&d.root!==root){root=d.root;if(was&&!P[myId()]){focus=root;setTight(tight)}}if(loaded){render();if(was&&view==='tree')fit(true)}},()=>{});
+  STORE.watch('settings/main',(d,cached)=>{if(d)settings=d;if(!cached){SY.s=true;sync();syncV();if(oldV())upCheck(false,1);else verW()}if(!d)return;psOn();bkCheck();if(typeof d.title==='string'&&d.title){$('#title').textContent=d.title;document.title=d.title}if(d.houses&&typeof d.houses==='object'){HM=Object.fromEntries(Object.entries(d.houses).filter(x=>Number.isInteger(x[1])&&x[1]>=0))}const was=focus===root||!root;if(d.root&&d.root!==root){root=d.root;if(was&&!P[myId()]){focus=root;setTight(tight)}}if(loaded){render();if(was&&view==='tree')fit(true)}},()=>{});
   STORE.watch(kinV?'views/'+kinV:role==='viewer'?'pub':'people',(n,cached)=>{if(kinV&&!asP){try{n=n?JSON.parse(n.d):{}}catch{n={}}}if(!cached)SY.p=true;if(asP){RV.P=n;return}if(!cached){sync();syncV();setTimeout(autoOk,1500);setTimeout(updLink,300)}if(!Object.keys(n).length&&cached)return;clearTimeout(timer);P=n;AC=new Map();const f=!loaded;loaded=true;say(Object.keys(n).length?'':kinV?'העץ שלכם עוד בהכנה. כדאי לנסות שוב בעוד כמה דקות.':'העץ עדיין ריק.',true);if(f&&P[myId()]){near=true;nid=myId();focus=nid}if(!P[focus])focus=P[root]?root:null;if(f)setTight(P[myId()]?true:innerWidth<700);if(f&&easy)setView('home');if(!Object.keys(n).length)setView('tree');render();bkCheck();remSync();if(f){remUI();introCheck();setTimeout(dvPop,600);window.ILAN?.ready('tree')}else freshC();if(view==='tree'&&(f||!L)){drawTree();fit(true);needFit=false}},()=>{clearTimeout(timer);say(loaded?'':'לא הצלחתי לטעון את העץ. כדאי לרענן את הדף.');if(loaded)toast('החיבור נותק. כדאי לרענן את הדף.')});
-  if(role==='admin'){STORE.watch('pub',(v,c)=>{PB=v;if(!c){SY.b=true;sync()}},()=>{});STORE.watch('openph',(v,c)=>{OP=v;if(!c){SY.o=true;sync()}},()=>{});STORE.watch('requests',v=>{RQ=v;count();autoOk()},()=>{},{where:['status','==','pending']});STORE.watch('joins',v=>{JN=v;count()},()=>{});STORE.watch('members',(v,c)=>{MB=v;if(!c)SY.m=true;count();syncV();dvPop()},()=>{});STORE.watch('invites',(v,c)=>{IV=v;if(!c)SY.i=true;syncV();if(view==='req'&&!asP)reqs()},()=>{});STORE.watch('keys',(v,c)=>{KS=v;NOK=false;if(!c)SY.k=true;count()},e=>{if(e?.code==='permission-denied')NOK=true});STORE.watch('seen',(v,c)=>{SN=v;if(!c){SY.n=true;dvTrim()}count();dvPop()},()=>{});STORE.watch('views',(v,c)=>{VW=v;NOV=false;if(!c)SY.v=true;syncV()},e=>{if(e?.code==='permission-denied'){NOV=true;if(view==='req'&&!asP)reqs()}})}
+  if(role==='admin'){STORE.watch('requests',v=>{RQ=v;count();autoOk()},()=>{},{where:['status','==','pending']});STORE.watch('joins',v=>{JN=v;count()},()=>{});STORE.watch('members',(v,c)=>{MB=v;if(!c)SY.m=true;count();pubW();syncV();dvPop()},()=>{});STORE.watch('invites',(v,c)=>{IV=v;if(!c)SY.i=true;pubW();syncV();if(view==='req'&&!asP)reqs()},()=>{});STORE.watch('keys',(v,c)=>{KS=v;NOK=false;if(!c)SY.k=true;count()},e=>{if(e?.code==='permission-denied')NOK=true});STORE.watch('seen',(v,c)=>{SN=v;if(!c){SY.n=true;dvTrim()}count();dvPop()},()=>{});STORE.watch('views',(v,c)=>{VW=v;NOV=false;if(!c)SY.v=true;syncV()},e=>{if(e?.code==='permission-denied'){NOV=true;if(view==='req'&&!asP)reqs()}})}
   else STORE.watch('requests',v=>{RQ=v;count();if(['more','dt','miss'].includes(view))VIEWS[view]()},()=>{},{where:['by','==',me.email]});watchExtra()}
-drawNav();setView('hi');const boot=()=>STORE.onUser(enter);window.STORE?boot():addEventListener('store',boot,{once:true});
+drawNav();setView('hi');const boot=()=>{STORE.onOut=outL;STORE.onLate=()=>setTimeout(()=>toast(`זה ייכנס לתוקף רק כשהשינוי יישלח${outS.why==='quota'?', אחרי '+rstT():''}.`),1500);STORE.onLost=()=>toast('שינוי אחד לא התקבל בשרת ולא נשמר.');STORE.onUser(enter)};window.STORE?boot():addEventListener('store',boot,{once:true});
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* what may be needed later without a network is brought once now, and the service worker keeps it */
+setTimeout(()=>{if(navigator.serviceWorker?.controller&&navigator.onLine&&!navigator.connection?.saveData)for(const u of['js/photo.js?v=860b2797','js/map.json'])fetch(u).catch(()=>{})},9e3);
 }
 </script>
 </body></html>

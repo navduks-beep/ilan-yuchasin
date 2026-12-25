@@ -9,16 +9,21 @@ service cloud.firestore {
     function me() { return request.auth.token.email.lower(); }
     // כתובת המנהל הראשי. יש להחליף לפני הפרסום ב-Firebase
     function owner() { return signed() && me() == 'OWNER_EMAIL_HERE'; }
-    function known() { return signed() && exists(/databases/$(db)/documents/members/$(me())); }
-    function role() { return get(/databases/$(db)/documents/members/$(me())).data.role; }
-    function admin() { return owner() || (known() && role() == 'admin'); }
+    function listed() { return signed() && exists(/databases/$(db)/documents/members/$(me())); }
+    function rec() { return get(/databases/$(db)/documents/members/$(me())).data; }
+    // כל כניסה במכשיר חדש מחכה לאישור המנהל. auth_time הוא הרגע שבו המכשיר הזה נכנס, והוא לא משתנה עד שיוצאים.
+    // ברשומה של כל אדם: l הכניסות שאושרו, ו-c הרגע שכל מה שנכנס לפניו כבר מאושר
+    function known() { return listed() && (request.auth.token.auth_time < rec().get('c', 1798162081) || request.auth.token.auth_time in rec().get('l', [])); }
+    function role() { return rec().role; }
+    // קישור אישי אפשר להעביר הלאה, ולכן מי שנכנס בו לא יכול להיות מנהל
+    function admin() { return owner() || (known() && !key() && role() == 'admin'); }
     function editor() { return owner() || (known() && role() in ['admin', 'editor']); }
     function full() { return owner() || (known() && role() in ['admin', 'editor', 'full']); }
     function member() { return owner() || (known() && role() in ['admin', 'editor', 'full', 'viewer', 'kin']); }
     function lim() { return owner() || (known() && role() in ['admin', 'editor', 'full', 'viewer']); }
     // הרשאה לפי קרבה: האדם קורא רק את התצוגה שהוכנה בשבילו
     function kin() { return known() && role() == 'kin'; }
-    function myv() { return get(/databases/$(db)/documents/members/$(me())).data.v; }
+    function myv() { return rec().v; }
 
     // העץ עצמו: רק מי שקיבל צפייה מלאה רואה, רק מנהל משנה
     match /people/{id}   { allow read: if full(); allow write: if admin(); }
@@ -67,11 +72,11 @@ service cloud.firestore {
 
     // בקשות לשינוי: בן המשפחה יוצר ורואה את שלו, רק מנהל מאשר או דוחה
     match /requests/{id} {
-      allow read: if admin() || (signed() && resource.data.by == me());
+      allow read: if admin() || (known() && resource.data.by == me());
       allow create: if member() && request.resource.data.by == me() && request.resource.data.status == 'pending'
         && request.resource.data.keys().hasOnly(['by', 'byName', 'at', 'label', 'note', 'status', 'changes']);
       allow update: if admin();
-      allow delete: if admin() || (signed() && resource.data.by == me() && resource.data.status == 'pending');
+      allow delete: if admin() || (known() && resource.data.by == me() && resource.data.status == 'pending');
     }
     match /log/{id} { allow read, create: if admin(); }
 
@@ -116,11 +121,15 @@ service cloud.firestore {
     }
     // הקישורים האישיים, כדי שהמנהל יוכל לשלוח שוב, להחליף או לבטל
     match /keys/{email} { allow read, write: if admin(); }
-    // מתי כל אחד נכנס לאחרונה ובכמה מכשירים. כל אחד כותב רק על עצמו, ורק המנהל רואה
+    // מתי כל אחד נכנס לאחרונה ומאיזה מכשיר. כל אחד כותב רק על עצמו, ורק המנהל רואה.
+    // מכשיר שעוד לא אושר כותב כאן שורה אחת, שלו, ומחכה
     match /seen/{email} {
+      function mine() { return listed() && me() == email && request.resource.data.keys().hasOnly(['at', 'd'])
+        && request.resource.data.at is int && request.resource.data.d is map && request.resource.data.d.size() <= 40; }
       allow read, delete: if admin();
-      allow create, update: if known() && me() == email && request.resource.data.keys().hasOnly(['at', 'd'])
-        && request.resource.data.at is int && request.resource.data.d is map && request.resource.data.d.size() <= 40;
+      allow create: if admin() || (mine() && (known() || (request.resource.data.at == 0 && request.resource.data.d.size() == 1)));
+      allow update: if admin() || (mine() && (known() || (request.resource.data.at == resource.data.at
+        && request.resource.data.d.diff(resource.data.d).affectedKeys().size() <= 1)));
     }
   }
 }
