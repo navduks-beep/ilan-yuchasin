@@ -140,6 +140,8 @@ async function boot() {
     return os + (br ? ' · ' + br : '');
   };
 
+  STORE.about = about;
+
   /* Personal entry: every person gets an account that exists only for this site. Its address belongs to the site's own domain,
      its password is random and lives only in the link. Without a member record such an account opens nothing (firestore.rules). */
   const DOM = '@' + firebaseConfig.authDomain, KEY = /k[a-z2-7]{20}\.[a-z2-7]{32}/;
